@@ -1,0 +1,33 @@
+# ---- 敏感與本機檔案（絕不上傳）----
+.env
+*.key
+*.pem
+*.p12
+*.pfx
+
+# ---- Python ----
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# ---- 系統與編輯器 ----
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# ---- 日誌與暫存 ----
+logs/
+*.log
+*.tmp
+*.cache
+.cache/
+publish_stage/
+outputs/
+state/
+# 推送同步紀錄與 manifest（本機狀態檔，絕不上傳）
+pages.manifest
+publish_0050.manifest
+pages.muse-github-snapshot-sync.json

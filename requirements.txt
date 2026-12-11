@@ -1,0 +1,7 @@
+# 0050 監控 + 美股日報／回測：直接依賴（由兩個 venv 的 pip freeze 整理）
+# Python 3.12（實測 3.12.3）。安裝：pip install -r requirements.txt
+# 註：抓取皆用標準庫 urllib.request，不需 requests / beautifulsoup4。
+yfinance==1.8.0   # 美股行情（VOO/QQQM/個股、^TWII）、0050 淨值備援；0050 日線不用 yfinance
+pandas==3.1.2    # 回測與日報的資料處理
+numpy==2.5.5     # 數值計算
+matplotlib==3.11.2  # 僅美股回測繪圖（backtest.py / backtest_20y.py）
