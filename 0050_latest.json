@@ -1,1 +1,11 @@
-{"ammo":"銀彈充足（瘋狂接刀中）","chg_pct":-5.43,"date":"2026-12-11","file":"0050-2026-12-11-03-postmarket.html","price":86.15,"score":42,"session":"收盤","summary":"零股爆量約 10 倍、法人單日賣超 2.57 億股，現為散戶接刀的下跌段，暫不重壓。","verdict":"不建議買入"}
+{
+  "file": "reports/2026/12/2026-12-11_03-postmarket.html",
+  "date": "2026-12-11",
+  "session": "收盤",
+  "price": 86.15,
+  "chg_pct": -5.43,
+  "score": 42,
+  "verdict": "不建議買入",
+  "ammo": "充足",
+  "summary": "不建議買入"
+}
