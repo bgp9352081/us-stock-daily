@@ -1,0 +1,1551 @@
+{
+  "fear_greed": {
+    "2025-12-12": {
+      "score": 39.29,
+      "rating": "fear"
+    },
+    "2025-12-15": {
+      "score": 49.31,
+      "rating": "neutral"
+    },
+    "2025-12-16": {
+      "score": 46.4,
+      "rating": "neutral"
+    },
+    "2025-12-17": {
+      "score": 37.69,
+      "rating": "fear"
+    },
+    "2025-12-18": {
+      "score": 42.37,
+      "rating": "fear"
+    },
+    "2025-12-19": {
+      "score": 44.2,
+      "rating": "fear"
+    },
+    "2025-12-22": {
+      "score": 54.89,
+      "rating": "neutral"
+    },
+    "2025-12-23": {
+      "score": 58.57,
+      "rating": "greed"
+    },
+    "2025-12-24": {
+      "score": 58.0,
+      "rating": "greed"
+    },
+    "2025-12-26": {
+      "score": 54.86,
+      "rating": "neutral"
+    },
+    "2025-12-29": {
+      "score": 47.89,
+      "rating": "neutral"
+    },
+    "2025-12-30": {
+      "score": 46.11,
+      "rating": "neutral"
+    },
+    "2025-12-31": {
+      "score": 43.26,
+      "rating": "fear"
+    },
+    "2026-01-02": {
+      "score": 45.23,
+      "rating": "neutral"
+    },
+    "2026-01-05": {
+      "score": 47.6,
+      "rating": "neutral"
+    },
+    "2026-01-06": {
+      "score": 52.86,
+      "rating": "neutral"
+    },
+    "2026-01-07": {
+      "score": 48.57,
+      "rating": "neutral"
+    },
+    "2026-01-08": {
+      "score": 48.37,
+      "rating": "neutral"
+    },
+    "2026-01-09": {
+      "score": 54.11,
+      "rating": "neutral"
+    },
+    "2026-01-12": {
+      "score": 58.0,
+      "rating": "greed"
+    },
+    "2026-01-13": {
+      "score": 59.09,
+      "rating": "greed"
+    },
+    "2026-01-14": {
+      "score": 58.63,
+      "rating": "greed"
+    },
+    "2026-01-15": {
+      "score": 63.66,
+      "rating": "greed"
+    },
+    "2026-01-16": {
+      "score": 63.77,
+      "rating": "greed"
+    },
+    "2026-01-20": {
+      "score": 50.86,
+      "rating": "neutral"
+    },
+    "2026-01-21": {
+      "score": 53.86,
+      "rating": "neutral"
+    },
+    "2026-01-22": {
+      "score": 54.77,
+      "rating": "neutral"
+    },
+    "2026-01-23": {
+      "score": 54.89,
+      "rating": "neutral"
+    },
+    "2026-01-26": {
+      "score": 57.66,
+      "rating": "greed"
+    },
+    "2026-01-27": {
+      "score": 64.97,
+      "rating": "greed"
+    },
+    "2026-01-28": {
+      "score": 65.54,
+      "rating": "greed"
+    },
+    "2026-01-29": {
+      "score": 63.83,
+      "rating": "greed"
+    },
+    "2026-01-30": {
+      "score": 58.6,
+      "rating": "greed"
+    },
+    "2026-02-02": {
+      "score": 63.4,
+      "rating": "greed"
+    },
+    "2026-02-03": {
+      "score": 43.34,
+      "rating": "fear"
+    },
+    "2026-02-04": {
+      "score": 47.23,
+      "rating": "neutral"
+    },
+    "2026-02-05": {
+      "score": 34.94,
+      "rating": "fear"
+    },
+    "2026-02-06": {
+      "score": 45.37,
+      "rating": "neutral"
+    },
+    "2026-02-09": {
+      "score": 48.49,
+      "rating": "neutral"
+    },
+    "2026-02-10": {
+      "score": 47.23,
+      "rating": "neutral"
+    },
+    "2026-02-11": {
+      "score": 49.91,
+      "rating": "neutral"
+    },
+    "2026-02-12": {
+      "score": 36.36,
+      "rating": "fear"
+    },
+    "2026-02-13": {
+      "score": 33.84,
+      "rating": "fear"
+    },
+    "2026-02-17": {
+      "score": 33.31,
+      "rating": "fear"
+    },
+    "2026-02-18": {
+      "score": 34.16,
+      "rating": "fear"
+    },
+    "2026-02-19": {
+      "score": 34.4,
+      "rating": "fear"
+    },
+    "2026-02-20": {
+      "score": 42.34,
+      "rating": "fear"
+    },
+    "2026-02-23": {
+      "score": 32.54,
+      "rating": "fear"
+    },
+    "2026-02-24": {
+      "score": 40.26,
+      "rating": "fear"
+    },
+    "2026-02-25": {
+      "score": 43.14,
+      "rating": "fear"
+    },
+    "2026-02-26": {
+      "score": 42.91,
+      "rating": "fear"
+    },
+    "2026-02-27": {
+      "score": 41.17,
+      "rating": "fear"
+    },
+    "2026-03-02": {
+      "score": 34.29,
+      "rating": "fear"
+    },
+    "2026-03-03": {
+      "score": 31.63,
+      "rating": "fear"
+    },
+    "2026-03-04": {
+      "score": 33.07,
+      "rating": "fear"
+    },
+    "2026-03-05": {
+      "score": 31.63,
+      "rating": "fear"
+    },
+    "2026-03-06": {
+      "score": 25.26,
+      "rating": "fear"
+    },
+    "2026-03-09": {
+      "score": 22.23,
+      "rating": "extreme fear"
+    },
+    "2026-03-10": {
+      "score": 20.27,
+      "rating": "extreme fear"
+    },
+    "2026-03-11": {
+      "score": 18.31,
+      "rating": "extreme fear"
+    },
+    "2026-03-13": {
+      "score": 16.67,
+      "rating": "extreme fear"
+    },
+    "2026-03-16": {
+      "score": 23.91,
+      "rating": "extreme fear"
+    },
+    "2026-03-17": {
+      "score": 22.89,
+      "rating": "extreme fear"
+    },
+    "2026-03-18": {
+      "score": 13.61,
+      "rating": "extreme fear"
+    },
+    "2026-03-19": {
+      "score": 18.31,
+      "rating": "extreme fear"
+    },
+    "2026-03-20": {
+      "score": 8.4,
+      "rating": "extreme fear"
+    },
+    "2026-03-23": {
+      "score": 11.63,
+      "rating": "extreme fear"
+    },
+    "2026-03-24": {
+      "score": 10.36,
+      "rating": "extreme fear"
+    },
+    "2026-03-25": {
+      "score": 16.54,
+      "rating": "extreme fear"
+    },
+    "2026-03-26": {
+      "score": 10.26,
+      "rating": "extreme fear"
+    },
+    "2026-03-27": {
+      "score": 8.17,
+      "rating": "extreme fear"
+    },
+    "2026-03-30": {
+      "score": 5.77,
+      "rating": "extreme fear"
+    },
+    "2026-03-31": {
+      "score": 14.89,
+      "rating": "extreme fear"
+    },
+    "2026-04-01": {
+      "score": 15.86,
+      "rating": "extreme fear"
+    },
+    "2026-04-02": {
+      "score": 18.29,
+      "rating": "extreme fear"
+    },
+    "2026-04-06": {
+      "score": 21.86,
+      "rating": "extreme fear"
+    },
+    "2026-04-07": {
+      "score": 21.57,
+      "rating": "extreme fear"
+    },
+    "2026-04-08": {
+      "score": 29.17,
+      "rating": "fear"
+    },
+    "2026-04-09": {
+      "score": 33.8,
+      "rating": "fear"
+    },
+    "2026-04-10": {
+      "score": 38.06,
+      "rating": "fear"
+    },
+    "2026-04-13": {
+      "score": 40.97,
+      "rating": "fear"
+    },
+    "2026-04-14": {
+      "score": 47.26,
+      "rating": "neutral"
+    },
+    "2026-04-15": {
+      "score": 56.2,
+      "rating": "greed"
+    },
+    "2026-04-16": {
+      "score": 61.49,
+      "rating": "greed"
+    },
+    "2026-04-17": {
+      "score": 68.57,
+      "rating": "greed"
+    },
+    "2026-04-20": {
+      "score": 69.97,
+      "rating": "greed"
+    },
+    "2026-04-21": {
+      "score": 67.57,
+      "rating": "greed"
+    },
+    "2026-04-22": {
+      "score": 68.46,
+      "rating": "greed"
+    },
+    "2026-04-23": {
+      "score": 66.17,
+      "rating": "greed"
+    },
+    "2026-04-24": {
+      "score": 65.4,
+      "rating": "greed"
+    },
+    "2026-04-27": {
+      "score": 66.29,
+      "rating": "greed"
+    },
+    "2026-04-28": {
+      "score": 67.43,
+      "rating": "greed"
+    },
+    "2026-04-29": {
+      "score": 66.23,
+      "rating": "greed"
+    },
+    "2026-04-30": {
+      "score": 69.51,
+      "rating": "greed"
+    },
+    "2026-05-01": {
+      "score": 71.17,
+      "rating": "greed"
+    },
+    "2026-05-04": {
+      "score": 66.89,
+      "rating": "greed"
+    },
+    "2026-05-05": {
+      "score": 67.26,
+      "rating": "greed"
+    },
+    "2026-05-06": {
+      "score": 68.74,
+      "rating": "greed"
+    },
+    "2026-05-07": {
+      "score": 67.29,
+      "rating": "greed"
+    },
+    "2026-05-08": {
+      "score": 67.29,
+      "rating": "greed"
+    },
+    "2026-05-11": {
+      "score": 66.63,
+      "rating": "greed"
+    },
+    "2026-05-12": {
+      "score": 65.69,
+      "rating": "greed"
+    },
+    "2026-05-13": {
+      "score": 64.97,
+      "rating": "greed"
+    },
+    "2026-05-14": {
+      "score": 65.91,
+      "rating": "greed"
+    },
+    "2026-05-15": {
+      "score": 63.23,
+      "rating": "greed"
+    },
+    "2026-05-18": {
+      "score": 62.09,
+      "rating": "greed"
+    },
+    "2026-05-19": {
+      "score": 59.26,
+      "rating": "greed"
+    },
+    "2026-05-20": {
+      "score": 60.51,
+      "rating": "greed"
+    },
+    "2026-05-21": {
+      "score": 57.51,
+      "rating": "greed"
+    },
+    "2026-05-22": {
+      "score": 58.23,
+      "rating": "greed"
+    },
+    "2026-05-26": {
+      "score": 59.83,
+      "rating": "greed"
+    },
+    "2026-05-27": {
+      "score": 60.63,
+      "rating": "greed"
+    },
+    "2026-05-28": {
+      "score": 60.71,
+      "rating": "greed"
+    },
+    "2026-05-29": {
+      "score": 60.46,
+      "rating": "greed"
+    },
+    "2026-06-01": {
+      "score": 59.46,
+      "rating": "greed"
+    },
+    "2026-06-02": {
+      "score": 56.97,
+      "rating": "greed"
+    },
+    "2026-06-03": {
+      "score": 54.63,
+      "rating": "neutral"
+    },
+    "2026-06-04": {
+      "score": 54.57,
+      "rating": "neutral"
+    },
+    "2026-06-05": {
+      "score": 41.86,
+      "rating": "fear"
+    },
+    "2026-06-08": {
+      "score": 39.37,
+      "rating": "fear"
+    },
+    "2026-06-09": {
+      "score": 33.77,
+      "rating": "fear"
+    },
+    "2026-06-10": {
+      "score": 27.29,
+      "rating": "fear"
+    },
+    "2026-06-11": {
+      "score": 29.69,
+      "rating": "fear"
+    },
+    "2026-06-12": {
+      "score": 33.51,
+      "rating": "fear"
+    },
+    "2026-06-15": {
+      "score": 40.14,
+      "rating": "fear"
+    },
+    "2026-06-16": {
+      "score": 39.51,
+      "rating": "fear"
+    },
+    "2026-06-17": {
+      "score": 32.94,
+      "rating": "fear"
+    },
+    "2026-06-18": {
+      "score": 37.34,
+      "rating": "fear"
+    },
+    "2026-06-22": {
+      "score": 33.94,
+      "rating": "fear"
+    },
+    "2026-06-23": {
+      "score": 28.46,
+      "rating": "fear"
+    },
+    "2026-06-24": {
+      "score": 26.46,
+      "rating": "fear"
+    },
+    "2026-06-25": {
+      "score": 25.43,
+      "rating": "fear"
+    },
+    "2026-06-26": {
+      "score": 24.66,
+      "rating": "extreme fear"
+    },
+    "2026-06-29": {
+      "score": 26.86,
+      "rating": "fear"
+    },
+    "2026-06-30": {
+      "score": 29.97,
+      "rating": "fear"
+    },
+    "2026-07-01": {
+      "score": 31.63,
+      "rating": "fear"
+    },
+    "2026-07-02": {
+      "score": 32.54,
+      "rating": "fear"
+    },
+    "2026-07-06": {
+      "score": 41.66,
+      "rating": "fear"
+    },
+    "2026-07-07": {
+      "score": 39.77,
+      "rating": "fear"
+    },
+    "2026-07-08": {
+      "score": 38.63,
+      "rating": "fear"
+    },
+    "2026-07-09": {
+      "score": 44.71,
+      "rating": "fear"
+    },
+    "2026-07-10": {
+      "score": 46.83,
+      "rating": "neutral"
+    },
+    "2026-07-13": {
+      "score": 40.86,
+      "rating": "fear"
+    },
+    "2026-07-14": {
+      "score": 41.06,
+      "rating": "fear"
+    },
+    "2026-07-15": {
+      "score": 44.43,
+      "rating": "fear"
+    },
+    "2026-07-16": {
+      "score": 41.86,
+      "rating": "fear"
+    },
+    "2026-07-17": {
+      "score": 37.0,
+      "rating": "fear"
+    },
+    "2026-07-20": {
+      "score": 36.0,
+      "rating": "fear"
+    },
+    "2026-07-21": {
+      "score": 42.77,
+      "rating": "fear"
+    },
+    "2026-07-22": {
+      "score": 44.43,
+      "rating": "fear"
+    },
+    "2026-07-23": {
+      "score": 40.86,
+      "rating": "fear"
+    },
+    "2026-07-24": {
+      "score": 40.77,
+      "rating": "fear"
+    },
+    "2026-07-27": {
+      "score": 38.23,
+      "rating": "fear"
+    },
+    "2026-07-28": {
+      "score": 37.14,
+      "rating": "fear"
+    },
+    "2026-07-29": {
+      "score": 25.56,
+      "rating": "fear"
+    },
+    "2026-07-30": {
+      "score": 38.11,
+      "rating": "fear"
+    },
+    "2026-07-31": {
+      "score": 39.57,
+      "rating": "fear"
+    },
+    "2026-08-03": {
+      "score": 46.14,
+      "rating": "neutral"
+    },
+    "2026-08-04": {
+      "score": 58.97,
+      "rating": "greed"
+    },
+    "2026-08-05": {
+      "score": 60.23,
+      "rating": "greed"
+    },
+    "2026-08-06": {
+      "score": 59.69,
+      "rating": "greed"
+    },
+    "2026-08-07": {
+      "score": 65.14,
+      "rating": "greed"
+    },
+    "2026-08-10": {
+      "score": 64.37,
+      "rating": "greed"
+    },
+    "2026-08-11": {
+      "score": 60.09,
+      "rating": "greed"
+    },
+    "2026-08-12": {
+      "score": 61.69,
+      "rating": "greed"
+    },
+    "2026-08-13": {
+      "score": 66.11,
+      "rating": "greed"
+    },
+    "2026-08-14": {
+      "score": 64.31,
+      "rating": "greed"
+    },
+    "2026-08-17": {
+      "score": 59.14,
+      "rating": "greed"
+    },
+    "2026-08-18": {
+      "score": 54.63,
+      "rating": "neutral"
+    },
+    "2026-08-19": {
+      "score": 56.63,
+      "rating": "greed"
+    },
+    "2026-08-20": {
+      "score": 51.37,
+      "rating": "neutral"
+    },
+    "2026-08-21": {
+      "score": 54.66,
+      "rating": "neutral"
+    },
+    "2026-08-24": {
+      "score": 54.97,
+      "rating": "neutral"
+    },
+    "2026-08-25": {
+      "score": 59.6,
+      "rating": "greed"
+    },
+    "2026-08-26": {
+      "score": 53.94,
+      "rating": "neutral"
+    },
+    "2026-08-27": {
+      "score": 57.31,
+      "rating": "greed"
+    },
+    "2026-08-28": {
+      "score": 53.74,
+      "rating": "neutral"
+    },
+    "2026-08-31": {
+      "score": 49.2,
+      "rating": "neutral"
+    },
+    "2026-09-01": {
+      "score": 44.86,
+      "rating": "fear"
+    },
+    "2026-09-02": {
+      "score": 46.06,
+      "rating": "neutral"
+    },
+    "2026-09-03": {
+      "score": 47.51,
+      "rating": "neutral"
+    },
+    "2026-09-04": {
+      "score": 45.23,
+      "rating": "neutral"
+    },
+    "2026-09-08": {
+      "score": 39.14,
+      "rating": "fear"
+    },
+    "2026-09-09": {
+      "score": 38.2,
+      "rating": "fear"
+    },
+    "2026-09-10": {
+      "score": 31.91,
+      "rating": "fear"
+    },
+    "2026-09-11": {
+      "score": 33.11,
+      "rating": "fear"
+    },
+    "2026-09-14": {
+      "score": 32.09,
+      "rating": "fear"
+    },
+    "2026-09-15": {
+      "score": 29.26,
+      "rating": "fear"
+    },
+    "2026-09-16": {
+      "score": 27.03,
+      "rating": "fear"
+    },
+    "2026-09-17": {
+      "score": 29.46,
+      "rating": "fear"
+    },
+    "2026-09-18": {
+      "score": 28.49,
+      "rating": "fear"
+    },
+    "2026-09-21": {
+      "score": 33.94,
+      "rating": "fear"
+    },
+    "2026-09-22": {
+      "score": 35.23,
+      "rating": "fear"
+    },
+    "2026-09-23": {
+      "score": 33.66,
+      "rating": "fear"
+    },
+    "2026-09-24": {
+      "score": 34.51,
+      "rating": "fear"
+    },
+    "2026-09-25": {
+      "score": 36.91,
+      "rating": "fear"
+    },
+    "2026-09-28": {
+      "score": 32.4,
+      "rating": "fear"
+    },
+    "2026-09-29": {
+      "score": 31.06,
+      "rating": "fear"
+    },
+    "2026-09-30": {
+      "score": 30.31,
+      "rating": "fear"
+    },
+    "2026-10-01": {
+      "score": 29.23,
+      "rating": "fear"
+    },
+    "2026-10-02": {
+      "score": 38.2,
+      "rating": "fear"
+    },
+    "2026-10-05": {
+      "score": 43.09,
+      "rating": "fear"
+    },
+    "2026-10-06": {
+      "score": 47.03,
+      "rating": "neutral"
+    },
+    "2026-10-07": {
+      "score": 44.71,
+      "rating": "fear"
+    },
+    "2026-10-08": {
+      "score": 39.17,
+      "rating": "fear"
+    },
+    "2026-10-09": {
+      "score": 43.51,
+      "rating": "fear"
+    },
+    "2026-10-12": {
+      "score": 45.23,
+      "rating": "neutral"
+    },
+    "2026-10-13": {
+      "score": 45.6,
+      "rating": "neutral"
+    },
+    "2026-10-14": {
+      "score": 28.79,
+      "rating": "fear"
+    },
+    "2026-10-15": {
+      "score": 32.0,
+      "rating": "fear"
+    },
+    "2026-10-16": {
+      "score": 18.21,
+      "rating": "extreme fear"
+    },
+    "2026-10-19": {
+      "score": 19.51,
+      "rating": "extreme fear"
+    },
+    "2026-10-20": {
+      "score": 28.74,
+      "rating": "fear"
+    },
+    "2026-10-21": {
+      "score": 30.26,
+      "rating": "fear"
+    },
+    "2026-10-22": {
+      "score": 19.99,
+      "rating": "extreme fear"
+    },
+    "2026-10-23": {
+      "score": 16.69,
+      "rating": "extreme fear"
+    },
+    "2026-10-26": {
+      "score": 29.83,
+      "rating": "fear"
+    },
+    "2026-10-27": {
+      "score": 32.89,
+      "rating": "fear"
+    },
+    "2026-10-28": {
+      "score": 34.4,
+      "rating": "fear"
+    },
+    "2026-10-29": {
+      "score": 30.77,
+      "rating": "fear"
+    },
+    "2026-10-30": {
+      "score": 26.32,
+      "rating": "fear"
+    },
+    "2026-11-02": {
+      "score": 19.39,
+      "rating": "extreme fear"
+    },
+    "2026-11-03": {
+      "score": 23.54,
+      "rating": "extreme fear"
+    },
+    "2026-11-04": {
+      "score": 34.17,
+      "rating": "fear"
+    },
+    "2026-11-05": {
+      "score": 19.99,
+      "rating": "extreme fear"
+    },
+    "2026-11-06": {
+      "score": 24.35,
+      "rating": "extreme fear"
+    },
+    "2026-11-09": {
+      "score": 31.51,
+      "rating": "fear"
+    },
+    "2026-11-10": {
+      "score": 37.37,
+      "rating": "fear"
+    },
+    "2026-11-11": {
+      "score": 35.94,
+      "rating": "fear"
+    },
+    "2026-11-12": {
+      "score": 40.34,
+      "rating": "fear"
+    },
+    "2026-11-13": {
+      "score": 37.37,
+      "rating": "fear"
+    },
+    "2026-11-16": {
+      "score": 31.07,
+      "rating": "fear"
+    },
+    "2026-11-17": {
+      "score": 25.95,
+      "rating": "fear"
+    },
+    "2026-11-18": {
+      "score": 29.89,
+      "rating": "fear"
+    },
+    "2026-11-19": {
+      "score": 15.87,
+      "rating": "extreme fear"
+    },
+    "2026-11-20": {
+      "score": 18.59,
+      "rating": "extreme fear"
+    },
+    "2026-11-23": {
+      "score": 14.88,
+      "rating": "extreme fear"
+    },
+    "2026-11-24": {
+      "score": 10.96,
+      "rating": "extreme fear"
+    },
+    "2026-11-25": {
+      "score": 20.91,
+      "rating": "extreme fear"
+    },
+    "2026-11-26": {
+      "score": 21.34,
+      "rating": "extreme fear"
+    },
+    "2026-11-27": {
+      "score": 29.46,
+      "rating": "fear"
+    },
+    "2026-11-30": {
+      "score": 30.03,
+      "rating": "fear"
+    },
+    "2026-12-01": {
+      "score": 32.46,
+      "rating": "fear"
+    },
+    "2026-12-02": {
+      "score": 43.2,
+      "rating": "fear"
+    },
+    "2026-12-03": {
+      "score": 41.94,
+      "rating": "fear"
+    },
+    "2026-12-04": {
+      "score": 33.66,
+      "rating": "fear"
+    },
+    "2026-12-07": {
+      "score": 31.29,
+      "rating": "fear"
+    },
+    "2026-12-08": {
+      "score": 29.29,
+      "rating": "fear"
+    },
+    "2026-12-09": {
+      "score": 27.91,
+      "rating": "fear"
+    },
+    "2026-12-10": {
+      "score": 24.49,
+      "rating": "extreme fear"
+    },
+    "2026-12-11": {
+      "score": 24.46,
+      "rating": "extreme fear"
+    }
+  },
+  "moneydj_retail": {
+    "2026-08-03": {
+      "buy_pct": 0.58,
+      "sell_pct": 0.78,
+      "net_pct": -0.2,
+      "taiex": 43386.41
+    },
+    "2026-08-04": {
+      "buy_pct": 3.57,
+      "sell_pct": 4.41,
+      "net_pct": -0.84,
+      "taiex": 43360.66
+    },
+    "2026-08-05": {
+      "buy_pct": 3.88,
+      "sell_pct": 4.57,
+      "net_pct": -0.69,
+      "taiex": 44611.6
+    },
+    "2026-08-06": {
+      "buy_pct": 3.67,
+      "sell_pct": 3.06,
+      "net_pct": 0.61,
+      "taiex": 44396.7
+    },
+    "2026-08-07": {
+      "buy_pct": 3.96,
+      "sell_pct": 3.41,
+      "net_pct": 0.55,
+      "taiex": 44225.91
+    },
+    "2026-08-10": {
+      "buy_pct": 4.43,
+      "sell_pct": 4.31,
+      "net_pct": 0.12,
+      "taiex": 44928.76
+    },
+    "2026-08-11": {
+      "buy_pct": 3.78,
+      "sell_pct": 4.1,
+      "net_pct": -0.32,
+      "taiex": 45120.72
+    },
+    "2026-08-12": {
+      "buy_pct": 3.79,
+      "sell_pct": 3.81,
+      "net_pct": -0.02,
+      "taiex": 45518.07
+    },
+    "2026-08-13": {
+      "buy_pct": 3.79,
+      "sell_pct": 3.78,
+      "net_pct": 0.01,
+      "taiex": 46021.48
+    },
+    "2026-08-14": {
+      "buy_pct": 3.21,
+      "sell_pct": 3.63,
+      "net_pct": -0.42,
+      "taiex": 45811.01
+    },
+    "2026-08-17": {
+      "buy_pct": 3.45,
+      "sell_pct": 3.83,
+      "net_pct": -0.38,
+      "taiex": 45857.27
+    },
+    "2026-08-18": {
+      "buy_pct": 3.41,
+      "sell_pct": 3.76,
+      "net_pct": -0.35,
+      "taiex": 45308.68
+    },
+    "2026-08-19": {
+      "buy_pct": 3.35,
+      "sell_pct": 3.01,
+      "net_pct": 0.34,
+      "taiex": 44719.35
+    },
+    "2026-08-20": {
+      "buy_pct": 3.17,
+      "sell_pct": 3.35,
+      "net_pct": -0.18,
+      "taiex": 44933.74
+    },
+    "2026-08-21": {
+      "buy_pct": 3.49,
+      "sell_pct": 2.97,
+      "net_pct": 0.52,
+      "taiex": 45224.29
+    },
+    "2026-08-24": {
+      "buy_pct": 3.68,
+      "sell_pct": 3.53,
+      "net_pct": 0.15,
+      "taiex": 44762.32
+    },
+    "2026-08-25": {
+      "buy_pct": 3.45,
+      "sell_pct": 2.82,
+      "net_pct": 0.63,
+      "taiex": 45169.46
+    },
+    "2026-08-26": {
+      "buy_pct": 3.58,
+      "sell_pct": 3.71,
+      "net_pct": -0.13,
+      "taiex": 45832.62
+    },
+    "2026-08-27": {
+      "buy_pct": 3.4,
+      "sell_pct": 3.52,
+      "net_pct": -0.12,
+      "taiex": 45975.22
+    },
+    "2026-08-28": {
+      "buy_pct": 3.57,
+      "sell_pct": 3.45,
+      "net_pct": 0.12,
+      "taiex": 46331.45
+    },
+    "2026-08-31": {
+      "buy_pct": 2.8,
+      "sell_pct": 3.04,
+      "net_pct": -0.24,
+      "taiex": 46128.47
+    },
+    "2026-09-01": {
+      "buy_pct": 3.53,
+      "sell_pct": 3.24,
+      "net_pct": 0.29,
+      "taiex": 46948.72
+    },
+    "2026-09-02": {
+      "buy_pct": 3.42,
+      "sell_pct": 3.01,
+      "net_pct": 0.41,
+      "taiex": 46164.72
+    },
+    "2026-09-03": {
+      "buy_pct": 3.48,
+      "sell_pct": 3.73,
+      "net_pct": -0.25,
+      "taiex": 45857.66
+    },
+    "2026-09-04": {
+      "buy_pct": 3.42,
+      "sell_pct": 3.19,
+      "net_pct": 0.23,
+      "taiex": 46551.13
+    },
+    "2026-09-07": {
+      "buy_pct": 4.09,
+      "sell_pct": 3.48,
+      "net_pct": 0.61,
+      "taiex": 47326.27
+    },
+    "2026-09-08": {
+      "buy_pct": 3.71,
+      "sell_pct": 3.9,
+      "net_pct": -0.19,
+      "taiex": 47105.78
+    },
+    "2026-09-09": {
+      "buy_pct": 3.45,
+      "sell_pct": 3.14,
+      "net_pct": 0.31,
+      "taiex": 47183.36
+    },
+    "2026-09-10": {
+      "buy_pct": 3.33,
+      "sell_pct": 2.85,
+      "net_pct": 0.48,
+      "taiex": 46940.49
+    },
+    "2026-09-11": {
+      "buy_pct": 3.36,
+      "sell_pct": 3.02,
+      "net_pct": 0.34,
+      "taiex": 46184.85
+    },
+    "2026-09-14": {
+      "buy_pct": 3.23,
+      "sell_pct": 2.82,
+      "net_pct": 0.41,
+      "taiex": 45862.52
+    },
+    "2026-09-15": {
+      "buy_pct": 2.97,
+      "sell_pct": 2.64,
+      "net_pct": 0.33,
+      "taiex": 45511.49
+    },
+    "2026-09-16": {
+      "buy_pct": 3.44,
+      "sell_pct": 2.7,
+      "net_pct": 0.74,
+      "taiex": 45848.9
+    },
+    "2026-09-17": {
+      "buy_pct": 3.5,
+      "sell_pct": 3.5,
+      "net_pct": 0.0,
+      "taiex": 46288.0
+    },
+    "2026-09-18": {
+      "buy_pct": 3.29,
+      "sell_pct": 3.12,
+      "net_pct": 0.17,
+      "taiex": 47180.75
+    },
+    "2026-09-21": {
+      "buy_pct": 4.14,
+      "sell_pct": 3.7,
+      "net_pct": 0.44,
+      "taiex": 47718.84
+    },
+    "2026-09-22": {
+      "buy_pct": 3.33,
+      "sell_pct": 3.97,
+      "net_pct": -0.64,
+      "taiex": 47800.17
+    },
+    "2026-09-23": {
+      "buy_pct": 4.03,
+      "sell_pct": 3.49,
+      "net_pct": 0.54,
+      "taiex": 48157.29
+    },
+    "2026-09-24": {
+      "buy_pct": 3.38,
+      "sell_pct": 3.19,
+      "net_pct": 0.19,
+      "taiex": 48024.6
+    },
+    "2026-09-29": {
+      "buy_pct": 3.32,
+      "sell_pct": 3.13,
+      "net_pct": 0.19,
+      "taiex": 47631.96
+    },
+    "2026-09-30": {
+      "buy_pct": 3.77,
+      "sell_pct": 4.0,
+      "net_pct": -0.23,
+      "taiex": 47940.13
+    },
+    "2026-10-01": {
+      "buy_pct": 4.33,
+      "sell_pct": 3.65,
+      "net_pct": 0.68,
+      "taiex": 48353.49
+    },
+    "2026-10-02": {
+      "buy_pct": 3.87,
+      "sell_pct": 3.44,
+      "net_pct": 0.43,
+      "taiex": 48475.74
+    },
+    "2026-10-05": {
+      "buy_pct": 4.11,
+      "sell_pct": 4.0,
+      "net_pct": 0.11,
+      "taiex": 49712.04
+    },
+    "2026-10-06": {
+      "buy_pct": 3.68,
+      "sell_pct": 4.09,
+      "net_pct": -0.41,
+      "taiex": 49822.55
+    },
+    "2026-10-07": {
+      "buy_pct": 3.75,
+      "sell_pct": 3.65,
+      "net_pct": 0.1,
+      "taiex": 49806.37
+    },
+    "2026-10-08": {
+      "buy_pct": 3.87,
+      "sell_pct": 3.09,
+      "net_pct": 0.78,
+      "taiex": 49313.44
+    },
+    "2026-10-12": {
+      "buy_pct": 3.59,
+      "sell_pct": 3.1,
+      "net_pct": 0.49,
+      "taiex": 49301.96
+    },
+    "2026-10-13": {
+      "buy_pct": 3.17,
+      "sell_pct": 3.35,
+      "net_pct": -0.18,
+      "taiex": 48341.31
+    },
+    "2026-10-14": {
+      "buy_pct": 3.61,
+      "sell_pct": 3.25,
+      "net_pct": 0.36,
+      "taiex": 48625.83
+    },
+    "2026-10-15": {
+      "buy_pct": 3.09,
+      "sell_pct": 2.78,
+      "net_pct": 0.31,
+      "taiex": 46969.87
+    },
+    "2026-10-16": {
+      "buy_pct": 3.09,
+      "sell_pct": 2.95,
+      "net_pct": 0.14,
+      "taiex": 47111.26
+    },
+    "2026-10-19": {
+      "buy_pct": 3.23,
+      "sell_pct": 2.6,
+      "net_pct": 0.63,
+      "taiex": 46822.08
+    },
+    "2026-10-20": {
+      "buy_pct": 2.71,
+      "sell_pct": 2.82,
+      "net_pct": -0.11,
+      "taiex": 46292.93
+    },
+    "2026-10-21": {
+      "buy_pct": 3.39,
+      "sell_pct": 2.83,
+      "net_pct": 0.56,
+      "taiex": 46887.77
+    },
+    "2026-10-22": {
+      "buy_pct": 3.08,
+      "sell_pct": 3.39,
+      "net_pct": -0.31,
+      "taiex": 46041.43
+    },
+    "2026-10-27": {
+      "buy_pct": 2.52,
+      "sell_pct": 2.99,
+      "net_pct": -0.47,
+      "taiex": 46096.23
+    },
+    "2026-10-28": {
+      "buy_pct": 3.63,
+      "sell_pct": 3.26,
+      "net_pct": 0.37,
+      "taiex": 47035.58
+    },
+    "2026-10-29": {
+      "buy_pct": 3.4,
+      "sell_pct": 2.98,
+      "net_pct": 0.42,
+      "taiex": 46368.33
+    },
+    "2026-10-30": {
+      "buy_pct": 2.98,
+      "sell_pct": 3.23,
+      "net_pct": -0.25,
+      "taiex": 45211.83
+    },
+    "2026-11-02": {
+      "buy_pct": 2.46,
+      "sell_pct": 2.23,
+      "net_pct": 0.23,
+      "taiex": 44920.14
+    },
+    "2026-11-03": {
+      "buy_pct": 2.7,
+      "sell_pct": 3.64,
+      "net_pct": -0.94,
+      "taiex": 43307.54
+    },
+    "2026-11-04": {
+      "buy_pct": 3.18,
+      "sell_pct": 2.84,
+      "net_pct": 0.34,
+      "taiex": 42948.91
+    },
+    "2026-11-05": {
+      "buy_pct": 3.23,
+      "sell_pct": 3.86,
+      "net_pct": -0.63,
+      "taiex": 41574.72
+    },
+    "2026-11-06": {
+      "buy_pct": 3.2,
+      "sell_pct": 5.11,
+      "net_pct": -1.91,
+      "taiex": 39701.64
+    },
+    "2026-11-09": {
+      "buy_pct": 3.89,
+      "sell_pct": 2.97,
+      "net_pct": 0.92,
+      "taiex": 41661.7
+    },
+    "2026-11-10": {
+      "buy_pct": 3.26,
+      "sell_pct": 3.71,
+      "net_pct": -0.45,
+      "taiex": 42711.92
+    },
+    "2026-11-11": {
+      "buy_pct": 3.45,
+      "sell_pct": 3.51,
+      "net_pct": -0.06,
+      "taiex": 44257.15
+    },
+    "2026-11-12": {
+      "buy_pct": 3.42,
+      "sell_pct": 3.9,
+      "net_pct": -0.48,
+      "taiex": 43091.87
+    },
+    "2026-11-13": {
+      "buy_pct": 3.22,
+      "sell_pct": 3.08,
+      "net_pct": 0.14,
+      "taiex": 43675.12
+    },
+    "2026-11-16": {
+      "buy_pct": 3.4,
+      "sell_pct": 3.54,
+      "net_pct": -0.14,
+      "taiex": 41040.08
+    },
+    "2026-11-17": {
+      "buy_pct": 2.94,
+      "sell_pct": 2.93,
+      "net_pct": 0.01,
+      "taiex": 40092.11
+    },
+    "2026-11-18": {
+      "buy_pct": 3.39,
+      "sell_pct": 2.44,
+      "net_pct": 0.95,
+      "taiex": 40194.91
+    },
+    "2026-11-19": {
+      "buy_pct": 3.41,
+      "sell_pct": 4.41,
+      "net_pct": -1.0,
+      "taiex": 38426.89
+    },
+    "2026-11-20": {
+      "buy_pct": 3.5,
+      "sell_pct": 6.47,
+      "net_pct": -2.97,
+      "taiex": 36033.29
+    },
+    "2026-11-23": {
+      "buy_pct": 4.28,
+      "sell_pct": 3.16,
+      "net_pct": 1.12,
+      "taiex": 36811.89
+    },
+    "2026-11-24": {
+      "buy_pct": 13.02,
+      "sell_pct": 2.12,
+      "net_pct": 10.9,
+      "taiex": 40122.35
+    },
+    "2026-11-25": {
+      "buy_pct": 3.11,
+      "sell_pct": 6.97,
+      "net_pct": -3.86,
+      "taiex": 38195.43
+    },
+    "2026-11-26": {
+      "buy_pct": 3.51,
+      "sell_pct": 8.21,
+      "net_pct": -4.7,
+      "taiex": 39151.81
+    },
+    "2026-11-27": {
+      "buy_pct": 2.97,
+      "sell_pct": 4.15,
+      "net_pct": -1.18,
+      "taiex": 39308.08
+    },
+    "2026-11-30": {
+      "buy_pct": 4.01,
+      "sell_pct": 3.98,
+      "net_pct": 0.03,
+      "taiex": 41119.55
+    },
+    "2026-12-01": {
+      "buy_pct": 4.0,
+      "sell_pct": 4.02,
+      "net_pct": -0.02,
+      "taiex": 41540.04
+    },
+    "2026-12-02": {
+      "buy_pct": 3.81,
+      "sell_pct": 4.52,
+      "net_pct": -0.71,
+      "taiex": 41252.01
+    },
+    "2026-12-03": {
+      "buy_pct": 3.53,
+      "sell_pct": 3.8,
+      "net_pct": -0.27,
+      "taiex": 42043.09
+    },
+    "2026-12-04": {
+      "buy_pct": 3.76,
+      "sell_pct": 4.84,
+      "net_pct": -1.08,
+      "taiex": 40963.46
+    },
+    "2026-12-07": {
+      "buy_pct": 3.39,
+      "sell_pct": 3.34,
+      "net_pct": 0.05,
+      "taiex": 38886.28
+    },
+    "2026-12-08": {
+      "buy_pct": 2.74,
+      "sell_pct": 2.37,
+      "net_pct": 0.37,
+      "taiex": 38976.81
+    },
+    "2026-12-09": {
+      "buy_pct": 2.58,
+      "sell_pct": 2.25,
+      "net_pct": 0.33,
+      "taiex": 38633.29
+    },
+    "2026-12-10": {
+      "buy_pct": 3.1,
+      "sell_pct": 2.86,
+      "net_pct": 0.24,
+      "taiex": 38880.12
+    },
+    "2026-12-11": {
+      "buy_pct": 3.03,
+      "sell_pct": 3.27,
+      "net_pct": -0.24,
+      "taiex": 36814.39
+    }
+  },
+  "updated_at": "2026-12-12T10:57:35+08:00"
+}

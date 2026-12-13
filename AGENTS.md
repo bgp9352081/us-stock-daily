@@ -20,8 +20,11 @@
 │   │   ├── fetch_data.py      # 公開資料抓取（TWSE/期交所/集保/元大/鉅亨/yfinance）
 │   │   ├── scoring.py         # 0–100 推薦指數；權重與門檻集中在檔頂常數區
 │   │   ├── update_history.py  # data/0050_history.csv 讀寫與 upsert
-│   │   ├── render_html.py     # 深色 HTML 報告（Chart.js 4）＋首頁內嵌片段
-│   │   ├── backfill_history.py# 回補近 10 年 0050 日收盤價／加權指數（籌碼欄留空）
+│   │   ├── render_html.py     # Top-Down 深色 HTML 報告（Chart.js 4＋共用 0050_chart.json）
+│   │   ├── backfill_history.py# 回補近 10 年 0050 日收盤價（含 1拆4 分割還原）／加權指數
+│   │   ├── backfill_finmind.py# ★免費推薦：用 FinMind v4 Open API 回補 10 年三大法人／融資／小台散戶多空比
+│   │   ├── backfill_finlab.py # 選填：以 FinLab VIP 回補歷史籌碼與折溢價欄位
+│   │   ├── backtest_0050_20y.py # 0050 20 年低點與散戶銀彈回測（MA乖離＋恐懼貪婪＋MoneyDJ邏輯）
 │   │   └── publish_0050.py    # 推送 data/+reports/+README.md（dry-run 預設）
 │   └── us_stock/              # 美股日報與回測
 │       ├── daily_us_stock_report.py  # 每日日報（40 檔、★評分、曝險規則）
@@ -30,9 +33,16 @@
 │       ├── backtest_20y.py    # 20 年回測（SPY→VOO、QQQ→QQQM、SHY→SGOV 拼接）
 │       ├── build_backtest_20y_report.py  # 20 年回測 HTML 報告
 │       └── publish_pages.py   # 推送 pages/ 快照到 repo 根目錄（GitHub Pages）
-├── data/0050_history.csv      # 0050 歷史紀錄（30 欄固定表頭，見 §5）
+├── data/
+│   ├── 0050_history.csv       # 0050 歷史紀錄（30 欄固定表頭，已分割還原，見 §5）
+│   ├── 0050_chart.json        # 共用 10 年圖表 JSON（供 HTML 長天期按需載入，大幅縮減網頁體積）
+│   └── 0050_sentiment.json    # Sidecar 情緒指標 JSON（CNN Fear & Greed＋MoneyDJ ZBM 大盤散戶指標）
+├── backtest_0050_20y_report.html # 0050 20 年長線低點與散戶策略回測互動報告
+├── backtest_20y_report.html      # 美股 20 年多因子動能回測互動報告
 ├── reports/YYYY/MM/*.html     # 已發布的 0050 HTML 報告（勿手改）
-├── index.html                 # Hub 首頁（已發布產出，勿手改）
+├── tests/test_suite.py        # 標準庫單元測試與契約檢查（python3 -m unittest discover -s tests）
+├── MUSE_AI_GUIDE.md           # 給 Muse AI 每日排程執行的操作手冊與提示詞範本
+├── index.html                 # 簡潔三大卡片總覽 Hub 首頁（0050／美股日報／20年回測入口，勿手改）
 ├── README.md                  # 根目錄 README（0050 最新 30 筆表＋美股內容）
 └── pages/                     # 本機 staging 目錄（未追蹤；publish_pages.py 用）
     ├── 0050_latest_embed.html # 最新 0050 報告全文片段（插 hub 頂部）
@@ -53,11 +63,11 @@
 
 | 步驟 | 內容 |
 | --- | --- |
-| 抓取 | TWSE STOCK_DAY（0050 日線，13 個月算 240MA）、T86（0050 三大法人）、BFI82U（全市場三大法人，舊式端點、回傳最新日為準）、MI_MARGN（大盤融資融券，當日約 19:00 後公布）、TWT53U（盤後零股）、FunSTX 籌碼表（維持率＋外資台指期淨空單）、HiStock 集保股權分散表（週）、鉅亨網淨值／折溢價、TWSE MIS 即時價（盤中）、yfinance（美股／^TWII，**0050 日線不用 yfinance**，2026-12-11 實測 yfinance 抓不到 0050.TW） |
-| 補充 | worker（排程）先以 browser.search 抓新聞／國安基金／淨值，寫入 `state/extras_YYYY-MM-DD_<session>.json`，再以 `--extras` 傳入；無 extras 時用預設值（國安基金 active、消息面 mid） |
-| 評分 | `scoring.py`：維度 1 散戶銀彈 40 分（零股 12／折溢價 10／融資 8／維持率 5／集保 5）、維度 2 技術面 25 分（均線乖離 12／RSI 6／KD 4／量能 3）、維度 3 法人籌碼 20 分（外資 0050 8／外資全市場 4／投信 4／期貨空單 4）、維度 4 國安基金＋消息面 15 分（9＋6）；燈號 80+ 🟢／65+ 🟡／45+ ⚪／25+ 🟠／否則 🔴 |
-| 產出 | `outputs/YYYY-MM-DD_0X-<session>.{md,json,html}`；CSV upsert（見 §5）；`pages/0050_latest_embed.html`＋`pages/0050_latest.json` |
-| 推送 | `publish_0050.py`：先推 `data/`＋`reports/`＋`README.md`（commit `feat(0050): YYYY-MM-DD [盤前\|盤中\|收盤] 指數 XX/100｜散戶銀彈：[充足\|消耗中\|枯竭]`），再呼叫 `publish_pages.py --push` 推 `pages/`；兩步皆以共用同步紀錄 `pages.muse-github-snapshot-sync.json` 檢查遠端 head，不一致就中止、不強推 |
+| 抓取 | TWSE STOCK_DAY（0050 日線，13 個月算 240MA）、T86（0050 三大法人）、BFI82U（全市場三大法人，舊式端點／RWD）、MI_MARGN（大盤融資融券，當日約 19:00 後公布）、TWT53U（盤後零股）、FunSTX 籌碼表（維持率＋外資台指期淨空單）、HiStock 集保股權分散表（週）、鉅亨網淨值／折溢價、**CNN Fear & Greed Index**（`curl_cffi` chrome TLS）、**MoneyDJ ZBM 大盤散戶指標**（買進／賣出／淨差＋近90日）、TWSE MIS 即時價（盤中）、yfinance（美股／^TWII，**0050 日線不用 yfinance**） |
+| 補充 | worker（排程）先以 browser.search 抓新聞／國安基金／淨值，寫入 `state/extras_YYYY-MM-DD_<session>.json`，再以 `--extras` 傳入；無 extras 時用預設值（國安基金 none、消息面 mid） |
+| 評分 | `scoring.py`：維度 1 散戶銀彈 40 分（零股 10／折溢價 8／融資 6／維持率 5／集保 5／**MoneyDJ 散戶淨差 6**）、維度 2 技術面 25 分（**強化均線乖離 14**／RSI 5／KD 3／量能 3）、維度 3 法人籌碼 15 分（外資 0050 6／外資全市場 3／投信 3／期貨空單 3）、維度 4 恐懼貪婪與國安消息 20 分（**CNN 恐懼貪婪 8**／國安基金 7／消息面 5）；燈號 80+ 🟢／65+ 🟡／45+ ⚪／25+ 🟠／否則 🔴 |
+| 產出 | `outputs/YYYY-MM-DD_0X-<session>.{md,json,html}`；CSV upsert（固定 30 欄見 §5）；`data/0050_sentiment.json`；`data/0050_chart.json`（5 合 1 圖表均疊加白色 0050 股價）；`pages/0050_latest_embed.html`＋`pages/0050_latest.json` |
+| 推送 | `publish_0050.py`：先推 `data/`（含 `0050_history.csv`、`0050_chart.json`、`0050_sentiment.json`）＋`reports/`＋`README.md`，再呼叫 `publish_pages.py --push` 推 `pages/`；兩步皆以共用同步紀錄 `pages.muse-github-snapshot-sync.json` 檢查遠端 head，不一致就中止、不強推 |
 
 ### 美股日報（每天 1 份）
 
@@ -147,11 +157,11 @@ bias_240ma,rsi_14,nsf_status
 - 數值欄位只放純數字（無 `%`、無單位）；文字欄位不可含半形逗號；抓不到留空，**絕不編造**。
 - `retail_cash_status` 限定：`充足`／`消耗中`／`枯竭`。
 - `nsf_status` 限定：`未進場`／`關注會議中`／`授權護盤中`。
-- 單位：`price_0050` 元；`change_pct`、`premium_discount_pct`、`bias_*`、`rsi_14` 為 %／點數；
-  `twii` 點；`whale_net_lots`、`retail_net_lots`、`foreign_net_lots` 為股數（`whale` 為三大法人合計股數）；
+- 單位：`price_0050` 元（已依 2025-06-18 的 1 拆 4 分割向後還原）；`change_pct`、`premium_discount_pct`、`bias_*`、`rsi_14` 為 %／點數；
+  `twii` 點；`whale_net_lots`、`retail_net_lots`、`foreign_net_lots` 為**張數**（T86 股數 ÷ 1,000 四捨五入；`whale` 為三大法人合計張數）；
   `odd_lot_shares` 股；`margin_maint_ratio` %；`margin_balance_chg_bn`、`gov_bank_net_bn` 億元；
   `mtx_retail_ratio`、`tdcc_small_pct`、`tdcc_whale_pct` 為 %／百分點。
-- 歷史回補：只回補近 10 年 0050 日收盤價／加權指數，籌碼欄位留空。
+- 歷史回補：公開源（`backfill_history.py` ＋ 免費 `backfill_finmind.py`）可補齊近 10 年 0050 分割還原收盤價、加權指數、三大法人、全市場融資變化與小台散戶多空比（8.5+ 年）；集保與折溢價若需補齊歷史可選用 `backfill_finlab.py`（VIP）。
 
 ### `pages/0050_latest.json`（首頁摘要卡片）
 
@@ -188,34 +198,20 @@ bias_240ma,rsi_14,nsf_status
 
 ### 已知問題（誠實紀錄）
 
+- **已修復（2026-12-12 優化）**：
+  - 美股日報 `daily_us_stock_report.py` 先對混入 `BTC-USD`/`ETH-USD` 週末 NaN 的 DataFrame 執行 `pct_change()` 導致週一報酬變 `NaN` 的 bug（改為逐檔先 `dropna()` 再算報酬，並接入 `^IRX` 動態無風險利率）。
+  - 0050 歷史 CSV 未還原 2025-06-18（1 拆 4）分割導致 `-74.78%` 假斷崖（已以 `backfill_history.py --recalc-splits` 還原並修正均線／RSI）。
+  - `run_0050.py` 盤中模式未接入 MIS 即時價與寫死空頭文案／`None` TypeError bug。
+  - `render_html.py` 封存頁回首頁 `../../index.html` 404 錯誤、誤掃暫存 `outputs/`、與重複內嵌 10 年 294 KB JSON 問題（已抽離 `data/0050_chart.json` 並全面改版為 Top-Down 結論優先版面）。
+  - `publish_pages.py` 洩漏 `0050_latest_embed.html` 到根目錄與 `publish_0050.py` 未清空 `publish_stage/` 問題。
 - **程式版評分 44/100 vs 手動版 42/100（2026-12-11 收盤，同 🟠 區間）**：
-  手動試算列 dim2 技術面 18／dim3 法人 5；程式版 dim2 19／dim3 6。
-  差異在 MA 子分 band 閾值（程式用平均乖離 -10.20%→10/12，手動 -10.20%→9/12 左右）
-  與期貨子分 band 閾值（外資空單減少 3,348 口，程式 4/4、手動 3/4）。
-  CSV 保留手動 42；程式重跑一律出 44。**這是預期差異，不是重構 bug。**
-  另：程式列 bias_240ma -7.24% vs 手動 -7.25%，0.01pp 四捨五入差異，無實質影響。
-- **build_context 日期過濾 bug（已在本重構版修復；live 版仍未修）**：
-  `fetch_stock_day_months()` 以月為單位回傳，含請求日之後的當月資料；
-  live 版 `build_context()` 未過濾就直接算技術面，跑過去日期會誤用今天收盤價
-  （2026-12-10 測試曾誤算為 86.15／53 分）。本重構版已在 `run_0050.py`
-  加 `daily = {d: v for d, v in daily.items() if d <= date}`；驗證：重跑
-  `--date 2026-12-10 --dry-run` 正確算出 91.10／50 分，同日 12-11 重跑仍為 86.15／44 分、
-  MD 與修復前完全一致。live 版 `~/workspace/tw0050/tw0050_report.py` 需另外同步此一行修正。
-  另：`record_id` 時段映射 bug（曾寫出 `2026-12-10_close` 錯誤列）已修，
-  本次驗證 `--date 2026-12-10` 正確寫入 `2026-12-10_postmarket`。
-- **Chart.js 範圍切換曾因 datasets 缺少 `_key` 不同步**（切範圍只換 labels、不換 data），已修；
-  本次驗證：live 版與重構版 HTML 除 `gen_time` 外完全一致。
-- **程式列的小台散戶多空比（mtx_retail_ratio）目前留空**：12-11 當日未公布、程式不沿用前一日；
-  手動列曾填 12-10 的 -11.16%。如需沿用前一日值，需另改 `build_context()` 的期貨段落。
+  CSV 保留手動 42；程式重跑出 44（MA 與期貨子分 band 閾值差異，屬預期差異）。
+- **build_context 日期過濾與 RWD BFI82U**：已修復並接上支援歷史日期之 TWSE RWD BFI82U 端點；但鉅亨 NAV／HiStock 集保仍為最新值端點，跑過去日期若偵測日期晚於目標日會自動轉為中性分以防時間穿越。
 - **yfinance 不可用於 0050 日線**（2026-12-11 實測 "possibly delisted"）；0050 日線一律走 TWSE STOCK_DAY。
-- **美股日報重跑會有即時資料漂移**：收盤價／評級不變（2026-12-11 重跑仍為 ★ AAPL、PFE，
-  曝險 50%），但 Trailing/Forward P/E（yfinance 基本面即時更新）與 BTC/ETH（24 小時交易）
-  會與 05:30 的 live 版有小差異；屬預期現象。
 
 ### TODO
 
-- [ ] 排程切換為 repo 版（§4 的 `git pull --rebase`＋`src/tw0050/run_0050.py`），並同步日期過濾修正回 live 版。
-- [ ] 2026-12-14（一）首批自動化報告（08:15／11:30／15:30）驗證：確認三時段 extras 流程與推送正常。
-- [ ] 統一程式版與手動版的 MA／期貨子分 band 閾值（44 vs 42 差異的根因），由使用者決定採用哪一版。
-- [ ] 評估小台散戶多空比沿用前一日值的規則（目前程式列留空）。
-- [ ] `backtest.py`／`backtest_20y.py` 的 `daily_html.py` 依賴與輸出路徑改為 repo 相對路徑（目前複製為原樣，仍以自身目錄為基準）。
+- [x] 修復美股週一 NaN、0050 分割還原、封存頁 404 與 HTML Top-Down 改版瘦身。
+- [ ] 排程切換為 repo 版（`git pull --rebase` ＋ `src/tw0050/run_0050.py`），請依 `MUSE_AI_GUIDE.md` 執行。
+- [ ] 若日後需補齊歷史集保週資料或折溢價，可考慮 FinMind Sponsor 或 FinLab VIP 執行回補。
+- [ ] 統一程式版與手動版的 MA／期貨子分 band 閾值（44 vs 42）。

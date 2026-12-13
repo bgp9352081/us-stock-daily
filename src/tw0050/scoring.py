@@ -26,63 +26,64 @@ import operator
 # ---------------------------------------------------------------------------
 # 權重與階段切分（改權重／切分點只改這裡）
 # ---------------------------------------------------------------------------
-W_RETAIL = 40   # 維度 1：散戶銀彈消耗度
-W_TECH = 25     # 維度 2：技術面位階與超跌程度
-W_CHIP = 20     # 維度 3：大戶與法人籌碼轉折
-W_NEWS = 15     # 維度 4：國安基金與消息面
+W_RETAIL = 40   # 維度 1：散戶銀彈消耗度（零股10 + 折溢價8 + 融資6 + 維持率5 + 集保5 + MoneyDJ散戶6）
+W_TECH = 25     # 維度 2：技術面位階與超跌程度（強化均線乖離14 + RSI5 + KD3 + 量能3）
+W_CHIP = 15     # 維度 3：大戶與法人籌碼轉折（外資0050 6 + 外資大盤3 + 投信3 + 期貨3）
+W_NEWS = 20     # 維度 4：恐懼貪婪與國安消息（CNN恐懼貪婪8 + 國安基金7 + 消息面5）
 
 STAGE_CUT_FRENZY = 14   # dim1 <= 14：子彈滿滿瘋搶（stage 1）
 STAGE_CUT_COOLING = 27  # dim1 <= 27：套牢觀望（stage 2）；否則彈盡援絕（stage 3）
 
-# 均線乖離子分公式：s = clamp(round(MA_DEV_BASE + (-avg_dev) * MA_DEV_SLOPE), 0, MA_DEV_MAX)
-MA_DEV_BASE = 6
-MA_DEV_SLOPE = 0.35
-MA_DEV_MAX = 12
+# 均線乖離子分公式（強化乖離權重）：s = clamp(round(MA_DEV_BASE + (-avg_dev) * MA_DEV_SLOPE), 0, MA_DEV_MAX)
+MA_DEV_BASE = 7
+MA_DEV_SLOPE = 0.40
+MA_DEV_MAX = 14
 
-# 缺值時的中性分（與原版一致）
+# 缺值時的中性分
 NEUTRAL = {
-    "odd_ratio": 6, "premium": 5, "margin": 4, "maint": 3, "tdcc": 3,
-    "ma_dev": 6, "rsi": 3, "kd": 2, "vol": 2,
-    "f0050": 4, "f_mkt": 2, "trust": 2, "fut": 2,
+    "odd_ratio": 5, "premium": 4, "margin": 3, "maint": 3, "tdcc": 3, "mdj_retail": 3,
+    "ma_dev": 7, "rsi": 3, "kd": 2, "vol": 2,
+    "f0050": 3, "f_mkt": 2, "trust": 2, "fut": 2,
+    "fear_greed": 4,
 }
 
 # ---------------------------------------------------------------------------
 # Band 表格（門檻／分數／訊息模板；det 訊息與原版逐字一致）
 # ---------------------------------------------------------------------------
-# 維度 1a：零股熱度（12 分；今日零股量 / 前 5 日中位數）
+# 維度 1a：零股熱度（10 分；今日零股量 / 前 5 日中位數）
 ODD_RATIO_BANDS = [
     (3.0, ">=", 2, "今日零股量為{basis} {v:.1f} 倍，爆量瘋搶"),
-    (1.5, ">=", 5, "今日零股量為{basis} {v:.1f} 倍，明顯升溫"),
-    (0.8, ">=", 8, "今日零股量為{basis} {v:.1f} 倍，持平"),
-    (0.4, ">=", 10, "今日零股量為{basis} {v:.1f} 倍，明顯降溫"),
+    (1.5, ">=", 4, "今日零股量為{basis} {v:.1f} 倍，明顯升溫"),
+    (0.8, ">=", 7, "今日零股量為{basis} {v:.1f} 倍，持平"),
+    (0.4, ">=", 9, "今日零股量為{basis} {v:.1f} 倍，明顯降溫"),
 ]
-ODD_RATIO_DEFAULT = (12, "今日零股量僅{basis} {v:.1f} 倍，急凍")
+ODD_RATIO_DEFAULT = (10, "今日零股量僅{basis} {v:.1f} 倍，急凍")
 
-# 維度 1b：折溢價（10 分；下跌日溢價＝散戶瘋搶，折價＝買力退潮）
+# 維度 1b：折溢價（8 分；下跌日溢價＝散戶瘋搶，折價＝買力退潮）
 PREMIUM_BANDS = [
     (0.3, ">=", 1, "+{v:.2f}%（明顯溢價，散戶搶進）"),
-    (0.1, ">=", 3, "+{v:.2f}%（小幅溢價，仍有人搶）"),
-    (-0.1, ">=", 6, "{v:+.2f}%（近乎平價）"),
-    (-0.3, ">=", 8, "{v:+.2f}%（小幅折價，買力退潮）"),
+    (0.1, ">=", 2, "+{v:.2f}%（小幅溢價，仍有人搶）"),
+    (-0.1, ">=", 5, "{v:+.2f}%（近乎平價）"),
+    (-0.3, ">=", 7, "{v:+.2f}%（小幅折價，買力退潮）"),
 ]
-PREMIUM_DEFAULT = (10, "{v:+.2f}%（明顯折價，散戶買不動）")
+PREMIUM_DEFAULT = (8, "{v:+.2f}%（明顯折價，散戶買不動）")
 
-# 維度 1c：融資變化（8 分；逆勢大增＝散戶加槓桿接刀）
+# 維度 1c：融資變化（6 分；逆勢大增＝散戶加槓桿接刀）
 #   優先用 0050 個股融資餘額單日變化 %，無則用大盤融資餘額單日增減（億元）。
 MARGIN_0050_BANDS = [
     (3, ">=", 1, "0050 融資餘額單日 +{v:.2f}%，逆勢大增"),
-    (1, ">=", 3, "0050 融資餘額單日 +{v:.2f}%，持續增加"),
-    (-1, ">=", 5, "0050 融資餘額單日 {v:+.2f}%，變化不大"),
-    (-3, ">=", 7, "0050 融資餘額單日 {v:+.2f}%，開始減肥"),
+    (1, ">=", 2, "0050 融資餘額單日 +{v:.2f}%，持續增加"),
+    (-1, ">=", 4, "0050 融資餘額單日 {v:+.2f}%，變化不大"),
+    (-3, ">=", 5, "0050 融資餘額單日 {v:+.2f}%，開始減肥"),
 ]
-MARGIN_0050_DEFAULT = (8, "0050 融資餘額單日 {v:+.2f}%，大幅減肥")
+MARGIN_0050_DEFAULT = (6, "0050 融資餘額單日 {v:+.2f}%，大幅減肥")
 MARGIN_MKT_BANDS = [
     (40, ">=", 1, "最新一日融資餘額 +{v:.2f} 億元，逆勢大增"),
-    (10, ">=", 3, "最新一日融資餘額 +{v:.2f} 億元，持續增加"),
-    (-10, ">=", 5, "最新一日融資餘額 {v:+.2f} 億元，變化不大"),
-    (-40, ">=", 7, "最新一日融資餘額 {v:+.2f} 億元，開始減肥"),
+    (10, ">=", 2, "最新一日融資餘額 +{v:.2f} 億元，持續增加"),
+    (-10, ">=", 4, "最新一日融資餘額 {v:+.2f} 億元，變化不大"),
+    (-40, ">=", 5, "最新一日融資餘額 {v:+.2f} 億元，開始減肥"),
 ]
-MARGIN_MKT_DEFAULT = (8, "最新一日融資餘額 {v:+.2f} 億元，大幅減肥")
+MARGIN_MKT_DEFAULT = (6, "最新一日融資餘額 {v:+.2f} 億元，大幅減肥")
 
 # 維度 1d：維持率（5 分；140% 警戒、135% 以下斷頭潮）
 MAINT_BANDS = [
@@ -102,22 +103,29 @@ TDCC_BANDS = [
 ]
 TDCC_DEFAULT = (5, "50 張以下散戶持股比率 {v:+.2f} 百分點，散戶明顯出清")
 
-# 維度 2：RSI（6 分）、KD（4 分）、量能（3 分）
+# 維度 1f：MoneyDJ 大盤散戶指標買賣淨差（6 分；buy_pct - sell_pct，負值代表散戶賣壓沉重/恐慌退場）
+MDJ_RETAIL_BANDS = [
+    (0.50, ">=", 1, "買賣淨差 {v:+.2f}%（散戶積極追買，籌碼偏亂）"),
+    (0.15, ">=", 2, "買賣淨差 {v:+.2f}%（散戶買盤略強）"),
+    (-0.15, ">=", 3, "買賣淨差 {v:+.2f}%（散戶買賣拉鋸）"),
+    (-0.50, ">=", 5, "買賣淨差 {v:+.2f}%（散戶轉為淨賣出）"),
+]
+MDJ_RETAIL_DEFAULT = (6, "買賣淨差 {v:+.2f}%（散戶大舉殺出，反向訊號）")
+
+# 維度 2：RSI（5 分）、KD（3 分）、量能（3 分）
 RSI_BANDS = [
-    (25, "<", 6, "{v:.1f}（極度超賣）"),
-    (30, "<", 5, "{v:.1f}（超賣）"),
-    (40, "<", 4, "{v:.1f}（偏弱）"),
-    (50, "<", 3, "{v:.1f}（中性偏弱）"),
-    (60, "<", 2, "{v:.1f}（中性偏強）"),
+    (25, "<", 5, "{v:.1f}（極度超賣）"),
+    (30, "<", 4, "{v:.1f}（超賣）"),
+    (40, "<", 3, "{v:.1f}（偏弱）"),
+    (55, "<", 2, "{v:.1f}（中性）"),
 ]
 RSI_DEFAULT = (1, "{v:.1f}（偏熱）")
 KD_BANDS = [
-    (15, "<", 4, "K={v}（低檔鈍化）"),
-    (25, "<", 3, "K={v}（低檔）"),
-    (40, "<", 2, "K={v}（偏低）"),
-    (60, "<", 1, "K={v}（中性）"),
+    (15, "<", 3, "K={v}（低檔鈍化）"),
+    (25, "<", 2, "K={v}（低檔）"),
+    (50, "<", 1, "K={v}（中性偏低）"),
 ]
-KD_DEFAULT = (0, "K={v}（高檔）")
+KD_DEFAULT = (0, "K={v}（偏高）")
 VOL_BANDS = [
     (1.5, ">=", 1, "今日成交量為 20 日均量 {v:.2f} 倍，恐慌爆量換手"),
     (1.2, ">=", 2, "今日成交量為 20 日均量 {v:.2f} 倍，放量"),
@@ -125,43 +133,50 @@ VOL_BANDS = [
 ]
 VOL_DEFAULT = (3, "今日成交量僅 20 日均量 {v:.2f} 倍，爆量後量縮")
 
-# 維度 3：外資 0050（8 分）、外資全市場（4 分）、投信全市場（4 分）、外資期貨空單（4 分）
+# 維度 3：外資 0050（6 分）、外資全市場（3 分）、投信全市場（3 分）、外資期貨空單（3 分）
 F0050_BANDS = [
     (-100_000_000, "<=", 1, "單日賣超 {a:,.0f} 股，巨量倒貨"),
-    (-20_000_000, "<", 3, "單日賣超 {a:,.0f} 股，大幅賣超"),
-    (0, "<", 5, "單日賣超 {a:,.0f} 股，小幅賣超"),
-    (20_000_000, "<", 7, "單日買超 {v:,.0f} 股，小幅買超"),
+    (-20_000_000, "<", 2, "單日賣超 {a:,.0f} 股，大幅賣超"),
+    (0, "<", 4, "單日賣超 {a:,.0f} 股，小幅賣超"),
+    (20_000_000, "<", 5, "單日買超 {v:,.0f} 股，小幅買超"),
 ]
-F0050_DEFAULT = (8, "單日買超 {v:,.0f} 股，積極買進")
+F0050_DEFAULT = (6, "單日買超 {v:,.0f} 股，積極買進")
 F_MKT_BANDS = [
     (-300, "<=", 0, "單日賣超 {a:.2f} 億元，系統性倒貨"),
     (-100, "<=", 1, "單日賣超 {a:.2f} 億元"),
-    (-50, "<=", 2, "單日賣超 {a:.2f} 億元"),
-    (50, "<=", 3, "單日 {v:+.2f} 億元，變化不大"),
+    (50, "<=", 2, "單日 {v:+.2f} 億元，變化不大"),
 ]
-F_MKT_DEFAULT = (4, "單日買超 {v:.2f} 億元")
+F_MKT_DEFAULT = (3, "單日買超 {v:.2f} 億元")
 TRUST_BANDS = [
-    (-50, "<=", 1, "單日賣超 {a:.2f} 億元，連法人同步賣"),
-    (0, "<", 2, "單日賣超 {a:.2f} 億元"),
-    (50, "<", 3, "單日買超 {v:.2f} 億元，小幅撐盤"),
+    (-50, "<=", 0, "單日賣超 {a:.2f} 億元，連法人同步賣"),
+    (0, "<", 1, "單日賣超 {a:.2f} 億元"),
+    (50, "<", 2, "單日買超 {v:.2f} 億元，小幅撐盤"),
 ]
-TRUST_DEFAULT = (4, "單日買超 {v:.2f} 億元，積極撐盤")
+TRUST_DEFAULT = (3, "單日買超 {v:.2f} 億元，積極撐盤")
 FUT_BANDS = [
     (-2000, "<=", 0, "單日增加 {a:,.0f} 口，空方加碼"),
     (0, "<", 1, "單日增加 {a:,.0f} 口"),
-    (3000, "<", 3, "單日減少 {v:,.0f} 口，空單小幅回補"),
+    (3000, "<", 2, "單日減少 {v:,.0f} 口，空單小幅回補"),
 ]
-FUT_DEFAULT = (4, "單日減少 {v:,.0f} 口，空單明顯回補")
+FUT_DEFAULT = (3, "單日減少 {v:,.0f} 口，空單明顯回補")
 
-# 維度 4：國安基金（9 分）、消息面（6 分）
+# 維度 4：CNN 恐懼貪婪（8 分）、國安基金（7 分）、消息面（5 分）
+FEAR_GREED_BANDS = [
+    (20, "<=", 8, "{v:.1f}（極度恐懼，長線超跌）"),
+    (35, "<=", 6, "{v:.1f}（恐懼區間）"),
+    (55, "<=", 4, "{v:.1f}（中性情緒）"),
+    (75, "<=", 2, "{v:.1f}（貪婪偏熱）"),
+]
+FEAR_GREED_DEFAULT = (0, "{v:.1f}（極度貪婪，防追高）")
+
 NSF_POINTS = {
-    "active": (6, "第 10 次護盤進行中"),
-    "standby": (4, "已授權待命"),
+    "active": (7, "第 10 次護盤進行中"),
+    "standby": (5, "已授權待命"),
     "exit": (3, "護盤結束退場"),
     "none": (2, "目前無新護盤訊號"),
 }
 NEWS_POINTS = {
-    "high": (2, "系統性利空擴散（美股重挫、權值股利空、事件風險未除）"),
+    "high": (1, "系統性利空擴散（美股重挫、權值股利空、事件風險未除）"),
     "low": (5, "利空鈍化或出現利多催化"),
     "mid": (3, "漲跌互見，無單一主導利空"),
 }
@@ -209,40 +224,41 @@ def score_retail_ammo(inp):
     """維度 1：散戶銀彈消耗度（滿分 40）。inp keys：
     odd_ratio（今日零股量 / 前 5 日中位數）、premium_pct（折溢價 %）、
     margin_chg_yi（最新融資餘額單日增減，億元）、maint_rate（維持率 %）、
-    retail_chg_pp（集保 50 張以下散戶持股比率週變化，百分點；None=無對照）。
+    retail_chg_pp（集保 50 張以下散戶持股比率週變化，百分點；None=無對照）、
+    mdj_retail_net（MoneyDJ 大盤散戶買進減賣出指標淨差 %；None=未取得）。
     回傳 (score, details[list], stage_key)。stage: 1=子彈滿滿瘋搶 / 2=套牢觀望 / 3=彈盡援絕。"""
     det, total = [], 0
-    # a. 零股熱度（12 分）；odd_ratio_basis 說明比較基準（前 5 日中位數／前一日）
+    # a. 零股熱度（10 分）；odd_ratio_basis 說明比較基準（前 5 日中位數／前一日）
     basis = inp.get("odd_ratio_basis", "前 5 日中位數")
     r = inp.get("odd_ratio")
     if r is None:
-        det.append("零股熱度：⚠️ 未取得，給中性 6/12（改以成交量能與折溢價輔助判讀）")
+        det.append("零股熱度：⚠️ 未取得，給中性 5/10（改以成交量能與折溢價輔助判讀）")
         total += NEUTRAL["odd_ratio"]
     else:
-        p, msg = _band_det("零股熱度", r, ODD_RATIO_BANDS, ODD_RATIO_DEFAULT, 12, basis=basis)
+        p, msg = _band_det("零股熱度", r, ODD_RATIO_BANDS, ODD_RATIO_DEFAULT, 10, basis=basis)
         det.append(msg)
         total += p
-    # b. 折溢價（10 分；下跌日溢價＝散戶瘋搶，折價＝買力退潮）
+    # b. 折溢價（8 分；下跌日溢價＝散戶瘋搶，折價＝買力退潮）
     p = inp.get("premium_pct")
     if p is None:
-        det.append("折溢價：⚠️ 未取得，給中性 5/10")
+        det.append("折溢價：⚠️ 未取得，給中性 4/8")
         total += NEUTRAL["premium"]
     else:
-        pts, msg = _band_det("折溢價", p, PREMIUM_BANDS, PREMIUM_DEFAULT, 10)
+        pts, msg = _band_det("折溢價", p, PREMIUM_BANDS, PREMIUM_DEFAULT, 8)
         det.append(msg)
         total += pts
-    # c. 融資變化（8 分；逆勢大增＝散戶加槓桿接刀）
+    # c. 融資變化（6 分；逆勢大增＝散戶加槓桿接刀）
     mc_pct = inp.get("margin_0050_chg_pct")
     mc = inp.get("margin_chg_yi")
     if mc_pct is not None:
-        pts, msg = _band_det("融資變化", mc_pct, MARGIN_0050_BANDS, MARGIN_0050_DEFAULT, 8)
+        pts, msg = _band_det("融資變化", mc_pct, MARGIN_0050_BANDS, MARGIN_0050_DEFAULT, 6)
         det.append(msg)
         total += pts
     elif mc is None:
-        det.append("融資變化：⚠️ 未取得，給中性 4/8")
+        det.append("融資變化：⚠️ 未取得，給中性 3/6")
         total += NEUTRAL["margin"]
     else:
-        pts, msg = _band_det("融資變化", mc, MARGIN_MKT_BANDS, MARGIN_MKT_DEFAULT, 8)
+        pts, msg = _band_det("融資變化", mc, MARGIN_MKT_BANDS, MARGIN_MKT_DEFAULT, 6)
         det.append(msg)
         total += pts
     # d. 維持率（5 分；140% 警戒、135% 以下斷頭潮）
@@ -263,6 +279,15 @@ def score_retail_ammo(inp):
         pts, msg = _band_det("集保週變化", rc, TDCC_BANDS, TDCC_DEFAULT, 5)
         det.append(msg)
         total += pts
+    # f. MoneyDJ 大盤散戶指標買賣淨差（6 分）
+    mdj = inp.get("mdj_retail_net")
+    if mdj is None:
+        det.append("MoneyDJ 散戶指標：⚠️ 未取得，給中性 3/6")
+        total += NEUTRAL["mdj_retail"]
+    else:
+        pts, msg = _band_det("MoneyDJ 散戶指標", mdj, MDJ_RETAIL_BANDS, MDJ_RETAIL_DEFAULT, 6)
+        det.append(msg)
+        total += pts
     stage = 1 if total <= STAGE_CUT_FRENZY else (2 if total <= STAGE_CUT_COOLING else 3)
     return total, det, stage
 
@@ -270,11 +295,11 @@ def score_retail_ammo(inp):
 def score_technicals(t):
     """維度 2：技術面位階與超跌程度（滿分 25）。"""
     det, total = [], 0
-    # 均線乖離（12 分）：以 20/60/240MA 平均乖離為錨（避免單一均線失真）
+    # 均線乖離（14 分；強化權重，以 20/60/240MA 平均乖離為錨）
     devs = [t.get("dev20"), t.get("dev60"), t.get("dev240")]
     devs = [x for x in devs if x is not None]
     if not devs:
-        det.append("均線乖離：⚠️ 均線不足，給中性 6/12")
+        det.append("均線乖離：⚠️ 均線不足，給中性 7/14")
         total += NEUTRAL["ma_dev"]
     else:
         avg_dev = sum(devs) / len(devs)
@@ -283,24 +308,24 @@ def score_technicals(t):
         d60 = f"{t.get('dev60'):+.2f}%" if t.get('dev60') is not None else "—"
         d240 = f"{t.get('dev240'):+.2f}%" if t.get('dev240') is not None else "—"
         det.append(f"均線乖離：平均乖離 {avg_dev:+.2f}%（20MA {d20}、60MA {d60}、"
-                   f"240MA {d240}）→ {s}/12")
+                   f"240MA {d240}）→ {s}/14")
         total += s
-    # RSI（6 分）
+    # RSI（5 分）
     rsi = t.get("rsi14")
     if rsi is None:
-        det.append("RSI：⚠️ 無法計算，給中性 3/6")
+        det.append("RSI：⚠️ 無法計算，給中性 3/5")
         total += NEUTRAL["rsi"]
     else:
-        pts, msg = _band_det("RSI14", rsi, RSI_BANDS, RSI_DEFAULT, 6)
+        pts, msg = _band_det("RSI14", rsi, RSI_BANDS, RSI_DEFAULT, 5)
         det.append(msg)
         total += pts
-    # KD（4 分）
+    # KD（3 分）
     k = t.get("k9")
     if k is None:
-        det.append("KD：⚠️ 無法計算，給中性 2/4")
+        det.append("KD：⚠️ 無法計算，給中性 2/3")
         total += NEUTRAL["kd"]
     else:
-        pts, msg = _band_det("KD", k, KD_BANDS, KD_DEFAULT, 4)
+        pts, msg = _band_det("KD", k, KD_BANDS, KD_DEFAULT, 3)
         det.append(msg)
         total += pts
     # 量能（3 分）：恐慌爆量後量縮止穩給高分，爆量當日給低分
@@ -316,62 +341,69 @@ def score_technicals(t):
 
 
 def score_institutional(inp):
-    """維度 3：大戶與法人籌碼轉折（滿分 20）。inp keys：
+    """維度 3：大戶與法人籌碼轉折（滿分 15）。inp keys：
     f0050_shares（外資 0050 單日淨買賣超股數）、f_mkt_yi（外資全市場單日淨買賣超億元）、
     trust_mkt_yi（投信全市場億元）、fut_chg（外資台指期淨空單單日變化口數，正=空單減少）。"""
     det, total = [], 0
     f = inp.get("f0050_shares")
     if f is None:
-        det.append("外資 0050：⚠️ 未取得，給中性 4/8")
+        det.append("外資 0050：⚠️ 未取得，給中性 3/6")
         total += NEUTRAL["f0050"]
     else:
-        pts, msg = _band_det("外資 0050", f, F0050_BANDS, F0050_DEFAULT, 8)
+        pts, msg = _band_det("外資 0050", f, F0050_BANDS, F0050_DEFAULT, 6)
         det.append(msg)
         total += pts
     fm = inp.get("f_mkt_yi")
     if fm is None:
-        det.append("外資全市場：⚠️ 未取得，給中性 2/4")
+        det.append("外資全市場：⚠️ 未取得，給中性 2/3")
         total += NEUTRAL["f_mkt"]
     else:
-        pts, msg = _band_det("外資全市場", fm, F_MKT_BANDS, F_MKT_DEFAULT, 4)
+        pts, msg = _band_det("外資全市場", fm, F_MKT_BANDS, F_MKT_DEFAULT, 3)
         det.append(msg)
         total += pts
     tm = inp.get("trust_mkt_yi")
     if tm is None:
-        det.append("投信全市場：⚠️ 未取得，給中性 2/4")
+        det.append("投信全市場：⚠️ 未取得，給中性 2/3")
         total += NEUTRAL["trust"]
     else:
-        pts, msg = _band_det("投信全市場", tm, TRUST_BANDS, TRUST_DEFAULT, 4)
+        pts, msg = _band_det("投信全市場", tm, TRUST_BANDS, TRUST_DEFAULT, 3)
         det.append(msg)
         total += pts
     fc = inp.get("fut_chg")
     if fc is None:
-        det.append("外資期貨空單：⚠️ 未取得，給中性 2/4（改以現貨法人動向判讀）")
+        det.append("外資期貨空單：⚠️ 未取得，給中性 2/3（改以現貨法人動向判讀）")
         total += NEUTRAL["fut"]
     else:
-        pts, msg = _band_det("外資期貨空單", fc, FUT_BANDS, FUT_DEFAULT, 4)
+        pts, msg = _band_det("外資期貨空單", fc, FUT_BANDS, FUT_DEFAULT, 3)
         det.append(msg)
         total += pts
     return total, det
 
 
 def score_nsf_news(inp):
-    """維度 4：國安基金與消息面（滿分 15）。inp keys：
+    """維度 4：恐懼貪婪與國安消息（滿分 20）。inp keys：
+    fear_greed（CNN Fear & Greed Index 0-100；None=未取得）、
     nsf（'active' 護盤進行中 / 'standby' 已授權待命 / 'none' 無訊號 / 'exit' 退場；
     可附 nsf_note）、news_risk（'high' 系統性利空擴散 / 'mid' 漲跌互見 / 'low' 利空鈍化）。"""
     det, total = [], 0
+    fg = inp.get("fear_greed")
+    if fg is None:
+        det.append("CNN 恐懼貪婪：⚠️ 未取得，給中性 4/8")
+        total += NEUTRAL["fear_greed"]
+    else:
+        pts, msg = _band_det("CNN 恐懼貪婪", fg, FEAR_GREED_BANDS, FEAR_GREED_DEFAULT, 8)
+        det.append(msg)
+        total += pts
     nsf = inp.get("nsf", "none")
     note = inp.get("nsf_note", "")
     pts, label = NSF_POINTS.get(nsf, NSF_POINTS["none"])
-    # 附註只用於 active / standby（與原版一致：exit / none 不帶附註）
     suffix = f"，{note}" if note and nsf in ("active", "standby") else ""
-    det.append(f"國安基金：{label}{suffix} → {pts}/9")
+    det.append(f"國安基金：{label}{suffix} → {pts}/7")
     total += pts
     nr = inp.get("news_risk", "mid")
     pts, label = NEWS_POINTS.get(nr, NEWS_POINTS["mid"])
-    # 排版細節同 _band_det：標籤以「）」結尾時 → 前無空格，其餘有一格空格
     sep = "" if label.endswith("）") else " "
-    det.append(f"消息面：{label}{sep}→ {pts}/6")
+    det.append(f"消息面：{label}{sep}→ {pts}/5")
     total += pts
     return total, det
 

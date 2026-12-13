@@ -21,6 +21,7 @@
 """
 import datetime as dt
 import json
+import os
 import re
 import time
 import urllib.request
@@ -115,8 +116,21 @@ def fmt_money_yi(x):
 
 
 
-def fetch_stock_day_month(y, m):
-    """TWSE STOCK_DAY 單月：回傳 (out, err)，out 為 {date: {...}}。"""
+def fetch_stock_day_month(y, m, cache_dir=None, allow_cache=False):
+    """TWSE STOCK_DAY 單月：回傳 (out, err)，out 為 {date: {...}}。
+    已完成之歷史月份若允許快取，可從 cache_dir 讀取／寫入，避免重複打 TWSE。"""
+    cache_path = None
+    if cache_dir:
+        os.makedirs(cache_dir, exist_ok=True)
+        cache_path = os.path.join(cache_dir, f"stock_day_0050_{y}_{m:02d}.json")
+        if allow_cache and os.path.exists(cache_path):
+            try:
+                with open(cache_path, encoding="utf-8") as f:
+                    cached = json.load(f)
+                return {dt.date.fromisoformat(k): v for k, v in cached.items()}, ""
+            except Exception:
+                pass
+
     url = (f"https://www.twse.com.tw/rwd/zh/afterTrading/STOCK_DAY"
            f"?date={y}{m:02d}01&stockNo=0050&response=json")
     try:
@@ -138,32 +152,48 @@ def fetch_stock_day_month(y, m):
             }
         except Exception:
             continue
+    if cache_path and allow_cache and out:
+        try:
+            with open(cache_path, "w", encoding="utf-8") as f:
+                json.dump({k.isoformat(): v for k, v in out.items()}, f, ensure_ascii=False)
+        except Exception:
+            pass
     return out, ""
 
 
 
-def fetch_stock_day_months(end_date: dt.date, months: int = 13):
+def fetch_stock_day_months(end_date: dt.date, months: int = 13, cache_dir=None):
     """TWSE STOCK_DAY：一次一個月，抓回最近 months 個月的 0050 日線。
-    回傳 {date: {open, high, low, close, volume, value, txn}}（date 為 datetime.date）。"""
-    out = {}
+    回傳 ({date: {...}}, err_str)；單月失敗不中止其餘月份，並對已完結歷史月份使用快取。"""
+    out, errs = {}, []
+    today = dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).date()
     y, m = end_date.year, end_date.month
-    for _ in range(months):
-        d, err = fetch_stock_day_month(y, m)
+    for idx in range(months):
+        is_completed_month = (y, m) < (today.year, today.month)
+        d, err = fetch_stock_day_month(y, m, cache_dir=cache_dir, allow_cache=is_completed_month)
         if err:
-            return out, err
-        out.update(d)
+            errs.append(err)
+        else:
+            out.update(d)
+        if idx < months - 1 and not (cache_dir and is_completed_month):
+            time.sleep(0.25)
         m -= 1
         if m == 0:
             m, y = 12, y - 1
-    return out, ""
+    return out, "；".join(errs)
 
 
 
-def fetch_bfi82u():
-    """三大法人買賣金額統計表（全市場）。舊式端點回傳最新日期，忽略請求日期，
-    務必以回傳的 date 欄位為準。"""
-    url = ("https://www.twse.com.tw/fund/BFI82U?response=json"
-           "&date=20261211&selectType=ALLBUT0999")
+def fetch_bfi82u(date: dt.date = None):
+    """三大法人買賣金額統計表（全市場）。優先使用支援指定日期之 RWD 端點；
+    若 date 為 None 則退回最新可用日期。"""
+    if date is not None:
+        ds = date.strftime("%Y%m%d")
+        url = (f"https://www.twse.com.tw/rwd/zh/fund/BFI82U"
+               f"?response=json&dayDate={ds}&type=day")
+    else:
+        url = ("https://www.twse.com.tw/fund/BFI82U?response=json"
+               "&selectType=ALLBUT0999")
     try:
         d = http_get_json(url)
     except Exception as e:
@@ -437,17 +467,27 @@ def fetch_mis_realtime():
 
 
 
-def fetch_us_markets():
-    """前一日美股（yfinance，僅美股）：S&P500、費半、台積電 ADR、加權期貨參考。"""
+def fetch_us_markets(as_of: dt.date = None):
+    """前一日美股（yfinance，僅美股）：S&P500、費半、台積電 ADR、Nasdaq 100。
+    若傳入歷史日期 as_of，改抓截至 as_of 的區間，避免重跑過去日期時引入未來資訊。"""
     try:
         import yfinance as yf
     except Exception as e:
         return {"ok": False, "note": f"yfinance 未安裝：{e}"}
     out = {"ok": True, "source": "yfinance（美股）", "items": {}}
+    today = dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).date()
+    use_range = as_of is not None and as_of < today
     for sym, name in [("^GSPC", "S&P500"), ("^SOX", "費半 SOX"),
                       ("TSM", "台積電 ADR"), ("^NDX", "Nasdaq 100")]:
         try:
-            h = yf.Ticker(sym).history(period="5d", interval="1d", auto_adjust=False)
+            t = yf.Ticker(sym)
+            if use_range:
+                h = t.history(
+                    start=(as_of - dt.timedelta(days=10)).isoformat(),
+                    end=(as_of + dt.timedelta(days=1)).isoformat(),
+                    interval="1d", auto_adjust=False)
+            else:
+                h = t.history(period="5d", interval="1d", auto_adjust=False)
             if len(h) < 2:
                 out["items"][name] = {"ok": False}
                 continue
@@ -460,5 +500,178 @@ def fetch_us_markets():
         except Exception as e:
             out["items"][name] = {"ok": False, "note": str(e)}
     return out
+
+
+def _strip_tags(html_fragment: str) -> str:
+    return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html_fragment)).strip()
+
+
+def _resolve_mmdd_dates(mmdd_tokens, anchor_date: dt.date):
+    """將 MoneyDJ CZBM0.DJBCD 的 MMDD 序列還原為遞增 YYYY-MM-DD（處理跨年）。"""
+    if not mmdd_tokens:
+        return []
+    parsed = []
+    for tok in mmdd_tokens:
+        s = tok.strip().zfill(4)
+        if len(s) != 4 or not s.isdigit():
+            parsed.append(None)
+            continue
+        parsed.append((int(s[:2]), int(s[2:])))
+    # 從最後一筆有效日期往回推算年份
+    dates = [None] * len(parsed)
+    cur_year = anchor_date.year
+    last_valid = next((p for p in reversed(parsed) if p is not None), None)
+    if last_valid is not None and last_valid[0] > anchor_date.month + 1:
+        cur_year -= 1
+    next_month = None
+    for idx in range(len(parsed) - 1, -1, -1):
+        item = parsed[idx]
+        if item is None:
+            continue
+        m, d = item
+        if next_month is not None and m > next_month:
+            cur_year -= 1
+        next_month = m
+        try:
+            dates[idx] = dt.date(cur_year, m, d).isoformat()
+        except ValueError:
+            dates[idx] = None
+    return dates
+
+
+def fetch_moneydj_retail():
+    """MoneyDJ ZBM 大盤散戶指標（買進指標 %、賣出指標 %、近 ~90 日序列）。
+    公式：散戶買進指標 = (融資買進+融券回補)/(成交量-當沖量)；
+         散戶賣出指標 = (融資賣出+融券賣出)/(成交量-當沖量)。"""
+    zbm_url = "https://www.moneydj.com/Z/ZB/ZBM/ZBM.djhtm"
+    hist_url = "https://www.moneydj.com/Z/ZB/ZBM/CZBM0.DJBCD?a=0"
+    taipei_today = dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).date()
+
+    buy_pct = sell_pct = None
+    zbm_date = None
+    note_parts = []
+    try:
+        html = http_get(zbm_url, timeout=25).decode("big5", "ignore")
+        m_row = re.search(
+            r"上市\s*\(\s*(\d{1,2})/(\d{1,2})\s*\).*?</tr>",
+            html, re.S,
+        )
+        if m_row:
+            m_mon, m_day = int(m_row.group(1)), int(m_row.group(2))
+            yr = taipei_today.year - (1 if m_mon > taipei_today.month + 1 else 0)
+            zbm_date = dt.date(yr, m_mon, m_day).isoformat()
+            row_txt = _strip_tags(m_row.group(0))
+            pcts = re.findall(r"([+-]?\d+(?:\.\d+)?)%", row_txt)
+            if len(pcts) >= 2:
+                buy_pct = num(pcts[-2])
+                sell_pct = num(pcts[-1])
+    except Exception as e:
+        note_parts.append(f"ZBM.djhtm 失敗：{e}")
+
+    history = {}
+    try:
+        raw = http_get(hist_url, timeout=25).decode("ascii", "ignore").strip()
+        parts = raw.split()
+        if len(parts) >= 3:
+            d_toks = parts[0].split(",")
+            b_toks = parts[1].split(",")
+            s_toks = parts[2].split(",")
+            t_toks = parts[3].split(",") if len(parts) >= 4 else []
+            anchor = dt.date.fromisoformat(zbm_date) if zbm_date else taipei_today
+            iso_dates = _resolve_mmdd_dates(d_toks, anchor)
+            for idx, iso in enumerate(iso_dates):
+                if not iso or idx >= len(b_toks) or idx >= len(s_toks):
+                    continue
+                b = num(b_toks[idx])
+                s = num(s_toks[idx])
+                if b is None or s is None:
+                    continue
+                rec = {
+                    "buy_pct": round(b, 2),
+                    "sell_pct": round(s, 2),
+                    "net_pct": round(b - s, 2),
+                }
+                if idx < len(t_toks) and num(t_toks[idx]) is not None:
+                    rec["taiex"] = round(num(t_toks[idx]), 2)
+                history[iso] = rec
+    except Exception as e:
+        note_parts.append(f"CZBM0.DJBCD 失敗：{e}")
+
+    if (buy_pct is None or sell_pct is None) and history:
+        latest_iso = sorted(history)[-1]
+        zbm_date = zbm_date or latest_iso
+        buy_pct = history[latest_iso]["buy_pct"]
+        sell_pct = history[latest_iso]["sell_pct"]
+
+    if buy_pct is None or sell_pct is None:
+        return {"ok": False, "note": "; ".join(note_parts) or "MoneyDJ ZBM 解析失敗"}
+
+    net_pct = round(buy_pct - sell_pct, 2)
+    return {
+        "ok": True,
+        "source": "MoneyDJ ZBM 大盤散戶指標",
+        "date": zbm_date,
+        "buy_pct": round(buy_pct, 2),
+        "sell_pct": round(sell_pct, 2),
+        "net_pct": net_pct,
+        "history": history,
+        "note": "; ".join(note_parts),
+    }
+
+
+def fetch_fear_greed():
+    """CNN Fear & Greed Index（需 chrome TLS 指紋；取當日分數、評級與近 1 年每日歷史）。"""
+    url = "https://production.dataviz.cnn.io/index/fearandgreed/graphdata"
+    payload = None
+    err = None
+    try:
+        from curl_cffi import requests as cffi_req
+        resp = cffi_req.get(url, impersonate="chrome120", timeout=25)
+        resp.raise_for_status()
+        payload = resp.json()
+    except Exception as e:
+        err = str(e)
+        try:
+            payload = http_get_json(url, timeout=25)
+        except Exception as e2:
+            return {"ok": False, "note": f"CNN Fear & Greed 抓取失敗：{err} / {e2}"}
+
+    fg = (payload or {}).get("fear_and_greed") or {}
+    score = num(fg.get("score"))
+    rating = str(fg.get("rating") or "").strip()
+    ts = str(fg.get("timestamp") or "")
+    fg_date = ts[:10] if len(ts) >= 10 and ts[4] == "-" else None
+
+    history = {}
+    hist_arr = ((payload or {}).get("fear_and_greed_historical") or {}).get("data") or []
+    for item in hist_arr:
+        x_ms = item.get("x")
+        y_val = num(item.get("y"))
+        if x_ms is None or y_val is None:
+            continue
+        iso = dt.datetime.fromtimestamp(float(x_ms) / 1000.0, tz=dt.timezone.utc).date().isoformat()
+        history[iso] = {
+            "score": round(float(y_val), 2),
+            "rating": str(item.get("rating") or "").strip(),
+        }
+
+    if score is None and history:
+        latest_iso = sorted(history)[-1]
+        fg_date = fg_date or latest_iso
+        score = history[latest_iso]["score"]
+        rating = history[latest_iso]["rating"]
+
+    if score is None:
+        return {"ok": False, "note": "CNN Fear & Greed 無效數值"}
+
+    return {
+        "ok": True,
+        "source": "CNN Fear & Greed Index",
+        "date": fg_date,
+        "score": round(float(score), 2),
+        "rating": rating,
+        "history": history,
+    }
+
 
 

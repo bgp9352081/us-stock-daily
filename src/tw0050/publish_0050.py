@@ -68,9 +68,12 @@ README_TABLE_END = "<!-- 0050-latest-end -->"
 
 
 def run_cli(args, timeout=300):
-    r = subprocess.run([GITHUB_CLI] + args, capture_output=True, text=True,
-                       timeout=timeout)
-    return r.returncode, r.stdout + r.stderr
+    try:
+        r = subprocess.run([GITHUB_CLI] + args, capture_output=True, text=True,
+                           timeout=timeout)
+        return r.returncode, r.stdout + r.stderr
+    except FileNotFoundError as e:
+        return 127, f"找不到 GITHUB_CLI ({GITHUB_CLI}): {e}"
 
 
 def remote_head_sha():
@@ -205,23 +208,35 @@ def main():
     print(f"推送內容：{html_rel}（指數 {score}/100，銀彈 {ammo}）", flush=True)
     print(f"Commit：{commit_msg}", flush=True)
 
-    # ---- 1. staging ----
+    # ---- 1. staging（先清空舊殘留，避免重複上傳過期檔案）----
+    if os.path.exists(STAGE_DIR):
+        shutil.rmtree(STAGE_DIR)
     os.makedirs(STAGE_DIR, exist_ok=True)
-    import shutil
     data_dst = os.path.join(STAGE_DIR, "data", "0050_history.csv")
     os.makedirs(os.path.dirname(data_dst), exist_ok=True)
     shutil.copy2(args.csv, data_dst)
+    chart_json_src = os.path.join(REPO_ROOT, "data", "0050_chart.json")
+    if os.path.exists(chart_json_src):
+        shutil.copy2(chart_json_src, os.path.join(STAGE_DIR, "data", "0050_chart.json"))
+    sent_json_src = os.path.join(REPO_ROOT, "data", "0050_sentiment.json")
+    if os.path.exists(sent_json_src):
+        shutil.copy2(sent_json_src, os.path.join(STAGE_DIR, "data", "0050_sentiment.json"))
     html_dst = os.path.join(STAGE_DIR, html_rel)
     os.makedirs(os.path.dirname(html_dst), exist_ok=True)
     shutil.copy2(html_src, html_dst)
     # README 合併
     existing_readme = read_repo_readme()
     if existing_readme is None:
-        # 退回本地 pages/README.md（publish_pages.py 的 staging 副本）
+        # 退回本地 pages/README.md 或 repo 根目錄 README.md
         local_readme = os.path.join(PAGES_DIR, "README.md")
-        existing_readme = (open(local_readme, encoding="utf-8").read()
-                           if os.path.exists(local_readme) else "")
-        print("提示：改用本地 pages/README.md 作為合併基底。", flush=True)
+        root_readme = os.path.join(REPO_ROOT, "README.md")
+        if os.path.exists(local_readme):
+            existing_readme = open(local_readme, encoding="utf-8").read()
+        elif os.path.exists(root_readme):
+            existing_readme = open(root_readme, encoding="utf-8").read()
+        else:
+            existing_readme = ""
+        print("提示：改用本地 README.md 作為合併基底。", flush=True)
     merged = merge_readme(existing_readme, row, html_rel)
     readme_dst = os.path.join(STAGE_DIR, "README.md")
     with open(readme_dst, "w", encoding="utf-8") as f:

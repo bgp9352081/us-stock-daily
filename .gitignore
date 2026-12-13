@@ -24,7 +24,9 @@ logs/
 *.tmp
 *.cache
 .cache/
+data/cache_0050_20y/
 publish_stage/
+pages/
 outputs/
 state/
 # 推送同步紀錄與 manifest（本機狀態檔，絕不上傳）

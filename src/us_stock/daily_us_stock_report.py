@@ -7,6 +7,10 @@
 - 價格來源：yfinance 還原除權息收盤價（BTC/ETH 用 BTC-USD、ETH-USD）。
 - 基本面（B 池個股）：Trailing P/E、Forward P/E、PEG、Forward vs Trailing 變化、
   ROE、營收 YoY；抓不到留 NaN，絕不編造。
+- 無風險利率：優先採 ^IRX（美國 13 週國庫券殖利率，年化 % / 交易日數）扣除計算超額 Sharpe；
+  若 ^IRX 抓不到則回退 0.0 並於報告註明。
+- 計算紀律：逐檔先 dropna() 再計算 pct_change()，避免 7×24 加密貨幣週末列產生 NaN 吃掉美股週一報酬；
+  加密貨幣並以 365 日年化（美股／ETF 以 252 日年化）。
 - 分級（中長線買點篩選）：
   ★ 優先推薦分批佈局：站上 200MA + 1Y Sharpe > 0.8 +（個股 Forward P/E < Trailing P/E
      且估值未極端泡沫：Trailing P/E <= 80 且 Forward P/E <= 70）
@@ -17,6 +21,7 @@
 - 大盤水位：依 VOO 是否站上 200MA 決定股票總曝險（100% 或 50%＋SGOV），與回測一致。
 輸出：outputs/daily_report.json、outputs/daily_report_<今日日期>.md、outputs/daily_report_<今日日期>.html（HTML 為主要閱讀版本）
 """
+import argparse
 import json
 import math
 import os
@@ -29,8 +34,10 @@ import pandas as pd
 import yfinance as yf
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-OUT_DIR = os.path.join(BASE_DIR, "outputs")
-os.makedirs(OUT_DIR, exist_ok=True)
+if BASE_DIR not in sys.path:
+    sys.path.insert(0, BASE_DIR)
+DEFAULT_OUT_DIR = os.path.join(BASE_DIR, "outputs")
+OUT_DIR = DEFAULT_OUT_DIR
 
 try:
     from zoneinfo import ZoneInfo
@@ -45,8 +52,10 @@ POOL_B = ["AAPL", "AMD", "AMZN", "AVGO", "FISV", "GOOGL", "GRAB", "MELI", "META"
 POOL_C = ["SPCX", "ONDS", "RCAT", "BTC", "ETH"]
 POOL_D = ["SGOV", "BOXX", "TLT"]
 CRYPTO_MAP = {"BTC": "BTC-USD", "ETH": "ETH-USD"}
+IRX_TICKER = "^IRX"
 ALL_TICKERS = POOL_A + POOL_B + POOL_C + POOL_D
 YF_TICKERS = [CRYPTO_MAP.get(t, t) for t in ALL_TICKERS]
+DOWNLOAD_TICKERS = YF_TICKERS + [IRX_TICKER]
 
 START = "2023-01-01"   # 3 年，足夠算 200MA、1Y Sharpe、52 週高點
 END = None              # 抓到最新
@@ -88,13 +97,21 @@ def fetch_info(ticker: str):
     return ticker, {}
 
 
-def main():
+def main(argv=None):
+    global OUT_DIR
+    ap = argparse.ArgumentParser(description="每日美股日盤收盤基本面＋技術面掃描")
+    ap.add_argument("--out-dir", default=DEFAULT_OUT_DIR,
+                    help="輸出目錄（預設 src/us_stock/outputs）")
+    args = ap.parse_args(argv)
+    OUT_DIR = args.out_dir
+    os.makedirs(OUT_DIR, exist_ok=True)
+
     print(f"執行日（台北）：{TODAY}", flush=True)
     # ---- 1. 價格下載 ----
     df = None
     for attempt in (1, 2):
         try:
-            raw = yf.download(YF_TICKERS, start=START, end=END, auto_adjust=True,
+            raw = yf.download(DOWNLOAD_TICKERS, start=START, end=END, auto_adjust=True,
                               progress=False, threads=True)
             if raw is None or raw.empty:
                 raise ValueError("empty download")
@@ -111,7 +128,7 @@ def main():
     def fill_missing(d):
         """批次下載漏掉的標的（yfinance 缺欄不報錯），個別重抓補齊。"""
         def missing(x):
-            return [t for t in YF_TICKERS if t not in x.columns or x[t].dropna().empty]
+            return [t for t in DOWNLOAD_TICKERS if t not in x.columns or x[t].dropna().empty]
         miss = missing(d)
         for attempt in (1, 2):
             if not miss:
@@ -149,7 +166,7 @@ def main():
         probe_date = probe.index[-1].date() if len(probe) else None
         if probe_date and probe_date > data_date:
             print(f"探針顯示 VOO 最新收盤 {probe_date} 晚於批次資料 {data_date}，重抓一次…", flush=True)
-            raw = yf.download(YF_TICKERS, start=START, end=END, auto_adjust=True,
+            raw = yf.download(DOWNLOAD_TICKERS, start=START, end=END, auto_adjust=True,
                               progress=False, threads=True)
             df2 = raw["Close"] if "Close" in raw.columns else raw
             df2 = df2.sort_index()
@@ -161,6 +178,16 @@ def main():
     except Exception as e:  # noqa: BLE001
         print(f"新鮮度探針失敗（忽略）：{e}", flush=True)
     print(f"最新有效收盤日（VOO）：{data_date}，共 {len(df)} 個交易日（含加密貨幣週末報價）", flush=True)
+
+    # 無風險利率（^IRX 美國 13 週國庫券年化殖利率 %，失敗時回退 0.0）
+    rf_ann_pct = 0.0
+    rf_note = "無風險利率 ^IRX 未取得，Sharpe 暫以 0.00% 計算"
+    if IRX_TICKER in df.columns:
+        irx_s = df[IRX_TICKER].dropna()
+        if len(irx_s):
+            rf_ann_pct = round(float(irx_s.iloc[-1]), 3)
+            rf_note = f"無風險利率採 ^IRX 最新殖利率 {rf_ann_pct:.2f}% 年化（美股以 252 日、加密貨幣以 365 日折算）"
+    print(rf_note, flush=True)
 
     # ---- 2. 基本面（B 池個股）----
     fundamentals = {}
@@ -176,7 +203,7 @@ def main():
     print(f"基本面抓取完成；完全無數據：{failed_info}", flush=True)
 
     # ---- 3. 技術指標 ----
-    rets = df.pct_change()
+    # 重要：必須逐檔先 dropna() 再算 pct_change()，否則 7×24 加密貨幣的週末列會讓美股週一報酬變成 NaN
     rows = {}
     for disp in ALL_TICKERS:
         yf_sym = CRYPTO_MAP.get(disp, disp)
@@ -184,23 +211,29 @@ def main():
             rows[disp] = {"error": "無價格資料"}
             continue
         p = df[yf_sym].dropna()
+        is_crypto = disp in CRYPTO_MAP
+        ann_days = 365 if is_crypto else 252
+        skip_1m = 31 if is_crypto else 22
+        lookback_1y = 366 if is_crypto else 253
         if len(p) < 30:
             rows[disp] = {"error": f"歷史資料僅 {len(p)} 日，不足計算"}
             continue
         last = float(p.iloc[-1])
         prev = float(p.iloc[-2]) if len(p) >= 2 else float("nan")
         chg_1d = (last / prev - 1) * 100 if prev else float("nan")
-        r = rets[yf_sym].dropna()
-        r252 = r.iloc[-252:]
-        sharpe = float(r252.mean() / r252.std(ddof=1) * math.sqrt(252)) if len(r252) >= 200 and r252.std(ddof=1) > 0 else float("nan")
+        r = p.pct_change().dropna()
+        r_1y = r.iloc[-ann_days:]
+        rf_daily = (rf_ann_pct / 100.0) / ann_days
+        sharpe = (float((r_1y.mean() - rf_daily) / r_1y.std(ddof=1) * math.sqrt(ann_days))
+                  if len(r_1y) >= int(ann_days * 0.8) and r_1y.std(ddof=1) > 0 else float("nan"))
         ma200 = float(p.iloc[-200:].mean()) if len(p) >= 200 else float("nan")
         ma_dev = (last / ma200 - 1) * 100 if ma200 and not np.isnan(ma200) else float("nan")
-        high52 = float(p.iloc[-252:].max()) if len(p) >= 50 else float(p.max())
+        high52 = float(p.iloc[-ann_days:].max()) if len(p) >= 50 else float(p.max())
         dd52 = (last / high52 - 1) * 100 if high52 else float("nan")
         rsi = rsi_wilder(p)
         # 12-1 動能（供綜合評分）
-        mom = float(p.iloc[-22] / p.iloc[-253] - 1) if len(p) >= 253 else float("nan")
-        vol60 = float(r.iloc[-60:].std(ddof=1) * math.sqrt(252)) if len(r) >= 60 else float("nan")
+        mom = float(p.iloc[-skip_1m] / p.iloc[-lookback_1y] - 1) if len(p) >= lookback_1y else float("nan")
+        vol60 = float(r.iloc[-60:].std(ddof=1) * math.sqrt(ann_days)) if len(r) >= 60 else float("nan")
         row = {
             "ticker": disp, "yf_symbol": yf_sym,
             "price": round(last, 4), "chg_1d_pct": round(chg_1d, 2),
@@ -334,6 +367,8 @@ def main():
         "generated_at_taipei": str(TODAY),
         "data_date": str(data_date),
         "data_note": f"最新完整收盤日為 {data_date}（美股 {data_date} 收盤）。{delay_note}",
+        "risk_free_rate_pct": rf_ann_pct,
+        "risk_free_note": rf_note,
         "market": market,
         "fundamentals_failed": failed_info,
         "tickers": rows,
@@ -417,7 +452,7 @@ def main():
     md.append("## 九、資料與方法說明\n")
     md.append(f"- 數據日期：{data_date} 收盤；基本面為 yfinance 當下最新值，僅供當日判讀，**不**用於歷史回測。{delay_note}")
     md.append(f"- 基本面完全抓不到的標的：{failed_info if failed_info else '無'}。")
-    md.append("- ★／▲／▼ 規則見腳本 daily_us_stock_report.py；Sharpe 以無風險利率 0 計算。")
+    md.append(f"- ★／▲／▼ 規則見腳本 daily_us_stock_report.py；{rf_note}。")
     md.append("- 本報告為量化掃描結果，非投資建議；槓桿 ETF 已全數排除。")
 
     md_path = os.path.join(OUT_DIR, f"daily_report_{TODAY}.md")
@@ -430,6 +465,7 @@ def main():
         data_date=data_date, today=TODAY, market=market, rows=rows,
         pool_a=POOL_A, pool_b=POOL_B, pool_c=POOL_C, pool_d=POOL_D,
         stars=stars, avoid=avoid, delay_note=delay_note, failed_info=failed_info,
+        rf_note=rf_note,
     )
     html_path = os.path.join(OUT_DIR, f"daily_report_{TODAY}.html")
     with open(html_path, "w", encoding="utf-8") as f:

@@ -17,6 +17,7 @@
       上市未滿 5 年的標的，在有足夠計算視窗（252 個交易日）後才動態加入。
 執行方式：每月最後交易日收盤後決定權重，於次月第一個交易日收盤價執行。
 """
+import argparse
 import json
 import math
 import os
@@ -40,8 +41,8 @@ DEFENSIVE = "SGOV"
 BENCH_QQQM = "QQQM"
 BENCH_VOO = "VOO"
 
-START = "2020-06-01"          # 下載 6.5 年資料，策略需 252 日暖機，實盤期約 5.4 年
-END = "2026-12-12"            # yfinance end 為 exclusive；最新完整交易日為 2026-12-10
+START = "2020-06-01"          # 下載起點，策略需 252 日暖機
+END = None                    # None = 自動抓到最新交易日（可用 --end 覆寫）
 LOOKBACK_SHARPE = 252         # 1 年
 LOOKBACK_MOM = 252            # 12 個月
 SKIP_MOM = 21                 # 剔除最近 1 個月
@@ -50,7 +51,34 @@ MA_LONG = 200
 TOP_N_MAIN = 7
 TOP_N_CTRL = 6
 COST = 0.001                  # 單邊 0.1%
-RISK_FREE = 0.0               # 績效指標以無風險利率 0 計算，並於報告註明
+RISK_FREE = 0.0               # 基準無風險利率（實務建議參考 backtest_20y.py 的 ^IRX 動態利率）
+CLUSTER_LIMITS = {
+    "semi_etf": ({"SMH", "SOXX"}, 1),
+    "semi_stock": ({"NVDA", "AVGO", "AMD", "TSM", "QCOM", "MU", "SNPS"}, 3),
+}
+
+
+def select_with_cluster_cap(elig: pd.DataFrame, top_n: int) -> pd.DataFrame:
+    """依綜合分數由高到低選股，並限制高度重疊族群（半導體 ETF/個股）上限。"""
+    if elig.empty:
+        return elig
+    counts = {k: 0 for k in CLUSTER_LIMITS}
+    chosen = []
+    for ticker in elig.index:
+        blocked = False
+        for cname, (members, cap) in CLUSTER_LIMITS.items():
+            if ticker in members and counts[cname] >= cap:
+                blocked = True
+                break
+        if blocked:
+            continue
+        chosen.append(ticker)
+        for cname, (members, _cap) in CLUSTER_LIMITS.items():
+            if ticker in members:
+                counts[cname] += 1
+        if len(chosen) >= top_n:
+            break
+    return elig.loc[chosen]
 
 
 def download_prices(tickers, start, end, label):
@@ -169,7 +197,7 @@ def run_strategy(prices: pd.DataFrame, sgov: pd.Series, top_n: int):
             month_end_idx = i - 1
             f = compute_factors(prices, month_end_idx)
             elig = f[f["above_ma"]].sort_values("score", ascending=False) if not f.empty else pd.DataFrame()
-            picks = elig.head(top_n)
+            picks = select_with_cluster_cap(elig, top_n)
             target = {}
             if not picks.empty:
                 w = (1.0 / picks["vol60"])
@@ -285,9 +313,13 @@ def metrics(equity: pd.Series):
     }
 
 
-def main():
-    print(f"資料期間：{START} ~ {END}（還原除權息收盤價）", flush=True)
-    prices = download_prices(POOL + [DEFENSIVE], START, END, "A+B+SGOV")
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="5 年多因子策略歷史回測")
+    ap.add_argument("--end", default=END, help="結束日期 YYYY-MM-DD（預設抓到最新）")
+    args = ap.parse_args(argv)
+    end_date = args.end
+    print(f"資料期間：{START} ~ {end_date or '最新'}（還原除權息收盤價）", flush=True)
+    prices = download_prices(POOL + [DEFENSIVE], START, end_date, "A+B+SGOV")
     if prices.empty:
         print("嚴重錯誤：完全抓不到價格資料，程式結束。", flush=True)
         sys.exit(1)

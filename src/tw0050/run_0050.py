@@ -35,14 +35,15 @@ import os
 import sys
 
 from tw0050.fetch_data import (
-    fetch_bfi82u, fetch_cnyes_nav, fetch_funstx_chips, fetch_histock_equity,
-    fetch_margin, fetch_margin_stock, fetch_mis_realtime, fetch_odd_lot,
+    fetch_bfi82u, fetch_cnyes_nav, fetch_fear_greed, fetch_funstx_chips,
+    fetch_histock_equity, fetch_margin, fetch_margin_stock,
+    fetch_mis_realtime, fetch_moneydj_retail, fetch_odd_lot,
     fetch_odd_lot_history, fetch_stock_day_months, fetch_t86, fetch_taiex,
     fetch_us_markets, fmt_int, fmt_money_yi, is_trading_day,
 )
 from tw0050.render_html import (
-    AMMO, build_index_links, chart_data, render_embed, render_html,
-    sections_to_html,
+    AMMO, build_index_links, chart_data, export_chart_json, render_embed,
+    render_html, sections_to_html,
 )
 from tw0050.scoring import (
     STAGE_LABEL, band, compute_technicals, score_institutional,
@@ -53,6 +54,7 @@ from tw0050.update_history import ctx_to_csv_row, upsert_history_row
 OUT_DIR = os.path.join(REPO_ROOT, "outputs")
 STATE_DIR = os.path.join(REPO_ROOT, "state")
 CSV_PATH = os.path.join(REPO_ROOT, "data", "0050_history.csv")
+SENTIMENT_PATH = os.path.join(REPO_ROOT, "data", "0050_sentiment.json")
 PAGES_DIR = os.path.join(REPO_ROOT, "pages")
 
 SESSION_LABEL = {"pre": "盤前", "intra": "盤中", "close": "收盤"}
@@ -71,6 +73,65 @@ def _trunc(txt, n=90):
     return txt if len(txt) <= n else txt[:n - 1] + "…"
 
 
+def _lookup_on_or_before(hist: dict, target_date: dt.date, max_lag_days: int = 4):
+    """在 hist（YYYY-MM-DD -> dict）中尋找 <= target_date 最近一筆，避免未來資訊穿越。"""
+    if not hist:
+        return None, None
+    iso = target_date.isoformat()
+    if iso in hist:
+        return iso, hist[iso]
+    floor = (target_date - dt.timedelta(days=max_lag_days)).isoformat()
+    cands = [d for d in hist if floor <= d <= iso]
+    if not cands:
+        return None, None
+    best = max(cands)
+    return best, hist[best]
+
+
+def upsert_sentiment_json(path: str, fg_res: dict, mdj_res: dict):
+    """合併寫入 data/0050_sentiment.json（保存 CNN 恐懼貪婪與 MoneyDJ 散戶指標歷史）。"""
+    store = {"fear_greed": {}, "moneydj_retail": {}, "updated_at": ""}
+    if os.path.exists(path):
+        try:
+            loaded = json.load(open(path, encoding="utf-8"))
+            if isinstance(loaded, dict):
+                store["fear_greed"] = dict(loaded.get("fear_greed") or {})
+                store["moneydj_retail"] = dict(loaded.get("moneydj_retail") or {})
+        except Exception:
+            pass
+    if fg_res and fg_res.get("ok"):
+        for d, rec in (fg_res.get("history") or {}).items():
+            store["fear_greed"][d] = rec
+        if fg_res.get("date") and fg_res.get("score") is not None:
+            store["fear_greed"][fg_res["date"]] = {
+                "score": fg_res["score"],
+                "rating": fg_res.get("rating", ""),
+            }
+    if mdj_res and mdj_res.get("ok"):
+        for d, rec in (mdj_res.get("history") or {}).items():
+            store["moneydj_retail"][d] = rec
+        if mdj_res.get("date") and mdj_res.get("buy_pct") is not None and mdj_res.get("sell_pct") is not None:
+            prev_rec = store["moneydj_retail"].get(mdj_res["date"], {})
+            prev_rec.update({
+                "buy_pct": mdj_res["buy_pct"],
+                "sell_pct": mdj_res["sell_pct"],
+                "net_pct": mdj_res["net_pct"],
+            })
+            store["moneydj_retail"][mdj_res["date"]] = prev_rec
+    store["fear_greed"] = {k: store["fear_greed"][k] for k in sorted(store["fear_greed"])}
+    store["moneydj_retail"] = {k: store["moneydj_retail"][k] for k in sorted(store["moneydj_retail"])}
+    store["updated_at"] = dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).isoformat(timespec="seconds")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(store, f, ensure_ascii=False, indent=2)
+    return store
+
+
+def _f(v, fmt=".2f", suffix=""):
+    """安全浮點格式化，避免 None 值觸發 TypeError。"""
+    return f"{v:{fmt}}{suffix}" if v is not None else "—"
+
+
 
 def load_extras(path):
     if not path:
@@ -86,22 +147,45 @@ def build_context(session, date, extras, gen_time):
     if not is_trading_day(date):
         return None, f"{date.isoformat()} 非台股交易日（週末或休市日），不產報告。"
 
-    # ---- 價格與技術面（TWSE STOCK_DAY，13 個月）----
-    daily, err = fetch_stock_day_months(date, 13)
+    tz = dt.timezone(dt.timedelta(hours=8))
+    today_tw = dt.datetime.now(tz).date()
+    is_historical_rerun = date < today_tw
+
+    # ---- 價格與技術面（TWSE STOCK_DAY，13 個月＋歷史月快取）----
+    cache_dir = os.path.join(STATE_DIR, "stock_day_cache")
+    daily, err = fetch_stock_day_months(date, 13, cache_dir=cache_dir)
     if err:
         warnings.append(f"STOCK_DAY：{err}")
-    # STOCK_DAY 以月為單位回傳，含請求日之後的當月資料；先過濾到 <= date，
-    # 否則跑過去日期會誤用今天的收盤價（2026-12-10 測試曾誤算為 86.15 / 53 分）。
-    # 注意：live 版 tw0050_report.py 尚無此過濾（已知 bug，見 AGENTS.md）；
-    # 本重構版已修復，同日執行行為不變（當月資料本來就只到今天）。
+    # STOCK_DAY 以月為單位回傳，含請求日之後的當月資料；先過濾到 <= date
     daily = {d: v for d, v in daily.items() if d <= date}
+    # 0050 2025-06-18 1拆4分割還原（確保跨分割月線計算正確）
+    from tw0050.backfill_history import adjust_split
+    for d, v in daily.items():
+        for fld in ("open", "high", "low", "close"):
+            if v.get(fld) is not None:
+                v[fld] = round(adjust_split(d, v[fld]), 2)
+
+    mis_used = False
+    if session == "intra" and date not in daily and not is_historical_rerun:
+        mis = fetch_mis_realtime()
+        if mis.get("ok") and mis.get("price"):
+            daily[date] = {
+                "open": mis.get("open") or mis["price"],
+                "high": mis.get("high") or mis["price"],
+                "low": mis.get("low") or mis["price"],
+                "close": mis["price"],
+                "volume": (mis.get("volume") or 0) * 1000,
+                "value": None, "txn": None,
+            }
+            mis_used = True
     if date not in daily:
-        # 當日尚無成交資料（例如收盤總結提前執行或休市）：以最近一日為準並註明
+        # 當日尚無成交資料（例如盤前 08:15 尚未開盤）：以最近一日為準並註明
         if not daily:
             return None, f"{date.isoformat()} 無任何 0050 成交資料，無法產報告。"
         last_date = max(daily)
-        warnings.append(f"STOCK_DAY：{date.isoformat()} 尚無成交資料，改以最近交易日 "
-                        f"{last_date.isoformat()} 為基準日。")
+        if session != "pre":
+            warnings.append(f"STOCK_DAY：{date.isoformat()} 尚無成交資料，改以最近交易日 "
+                            f"{last_date.isoformat()} 為基準日。")
         date = last_date
     tech = compute_technicals(daily)
     closes_sorted = sorted(daily)
@@ -132,7 +216,7 @@ def build_context(session, date, extras, gen_time):
         taiex = {"close": "—"}
 
     # ---- 三大法人 ----
-    bfi = fetch_bfi82u()
+    bfi = fetch_bfi82u(date)
     if not bfi.get("ok"):
         warnings.append(f"三大法人全市場：{bfi.get('note')}")
     t86 = fetch_t86(date)
@@ -224,16 +308,22 @@ def build_context(session, date, extras, gen_time):
     premium = extras.get("premium_pct")
     nav_source = extras.get("nav_source")
     if nav is None:
-        cn = fetch_cnyes_nav()
-        if cn.get("ok"):
-            nav, premium = cn.get("nav"), cn.get("premium_pct")
-            nav_source = cn.get("source") + "（資料約落後 1 日，僅供參考）"
+        if is_historical_rerun:
+            warnings.append("折溢價：歷史日期重跑且無 extras，鉅亨網端點僅回傳最新值，本項以中性計分（防時間穿越）。")
         else:
-            warnings.append(f"折溢價：{cn.get('note')}；改以昨日折溢價或市價與淨值差輔助，"
-                            f"本項以中性計分。")
+            cn = fetch_cnyes_nav()
+            if cn.get("ok"):
+                nav, premium = cn.get("nav"), cn.get("premium_pct")
+                nav_source = cn.get("source") + "（資料約落後 1 日，僅供參考）"
+            else:
+                warnings.append(f"折溢價：{cn.get('note')}；改以昨日折溢價或市價與淨值差輔助，"
+                                f"本項以中性計分。")
 
     # ---- 集保週資料 ----
     tdcc = fetch_histock_equity()
+    if is_historical_rerun and tdcc.get("ok") and tdcc.get("date") and tdcc["date"] > date.isoformat():
+        warnings.append(f"集保週資料：HiStock 最新日期 {tdcc['date']} 晚於目標日 {date.isoformat()}，改以中性計分（防時間穿越）。")
+        tdcc = {"ok": False, "note": "歷史日期防時間穿越忽略"}
     retail_chg_pp = None
     if not tdcc.get("ok"):
         warnings.append(f"集保週資料：{tdcc.get('note')}")
@@ -261,7 +351,31 @@ def build_context(session, date, extras, gen_time):
             pass
 
     # ---- 美股（盤前/收盤參考）----
-    us = fetch_us_markets()
+    us = fetch_us_markets(as_of=date)
+
+    # ---- MoneyDJ 大盤散戶指標 & CNN Fear & Greed Index ----
+    mdj_raw = fetch_moneydj_retail()
+    fg_raw = fetch_fear_greed()
+    mdj_date, mdj_rec = (None, None)
+    if mdj_raw.get("ok"):
+        mdj_date, mdj_rec = _lookup_on_or_before(mdj_raw.get("history") or {}, date, max_lag_days=3)
+        if mdj_rec is None and not is_historical_rerun and mdj_raw.get("date") and mdj_raw["date"] <= date.isoformat():
+            mdj_date = mdj_raw["date"]
+            mdj_rec = {"buy_pct": mdj_raw["buy_pct"], "sell_pct": mdj_raw["sell_pct"], "net_pct": mdj_raw["net_pct"]}
+    else:
+        warnings.append(f"MoneyDJ 散戶指標：{mdj_raw.get('note')}")
+
+    fg_date, fg_rec = (None, None)
+    if fg_raw.get("ok"):
+        fg_date, fg_rec = _lookup_on_or_before(fg_raw.get("history") or {}, date, max_lag_days=4)
+        if fg_rec is None and not is_historical_rerun and fg_raw.get("date") and fg_raw["date"] <= date.isoformat():
+            fg_date = fg_raw["date"]
+            fg_rec = {"score": fg_raw["score"], "rating": fg_raw.get("rating", "")}
+    else:
+        warnings.append(f"CNN 恐懼貪婪：{fg_raw.get('note')}")
+
+    mdj_net = extras.get("mdj_retail_net") if extras.get("mdj_retail_net") is not None else (mdj_rec or {}).get("net_pct")
+    fg_score = extras.get("fear_greed") if extras.get("fear_greed") is not None else (fg_rec or {}).get("score")
 
     # ---- 評分 ----
     s1, det1, stage = score_retail_ammo({
@@ -272,7 +386,8 @@ def build_context(session, date, extras, gen_time):
         "margin_chg_yi": margin_chg_yi,
         "margin_0050_chg_pct": margin_0050_chg_pct,
         "maint_rate": maint_rate,
-        "retail_chg_pp": retail_chg_pp})
+        "retail_chg_pp": retail_chg_pp,
+        "mdj_retail_net": mdj_net})
     s2, det2 = score_technicals(tech)
     s3, det3 = score_institutional({
         "f0050_shares": t86.get("foreign_net_shares") if t86.get("ok") else None,
@@ -281,6 +396,7 @@ def build_context(session, date, extras, gen_time):
         "fut_chg": fut_chg})
     nsf = extras.get("nsf", "none")
     s4, det4 = score_nsf_news({
+        "fear_greed": fg_score,
         "nsf": nsf, "nsf_note": extras.get("nsf_note", ""),
         "news_risk": extras.get("news_risk", "mid")})
     total = s1 + s2 + s3 + s4
@@ -302,9 +418,10 @@ def build_context(session, date, extras, gen_time):
 
     # ---- 詳細分析各節 ----
     sec1 = []
-    sec1.append(f"**散戶買力變化**：今日 0050 收 {last_close:.2f} 元"
-                f"（{tech['chg_5d']:+.2f}%／5 日），成交量 {fmt_int(tech['vol'])} 股，"
-                f"為 20 日均量 {tech['vol_ratio']:.2f} 倍；"
+    px_tag = "即時" if mis_used else ("參考價" if session == "pre" else "收盤")
+    sec1.append(f"**散戶買力變化**：0050 {px_tag} {_f(last_close)} 元"
+                f"（{_f(tech.get('chg_5d'), '+.2f', '%')}／5 日），成交量 {fmt_int(tech.get('vol'))} 股，"
+                f"為 20 日均量 {_f(tech.get('vol_ratio'))} 倍；"
                 + ("散戶越跌越買，買力未見枯竭。" if stage == 1 else
                    "散戶買力轉弱。" if stage == 2 else "散戶買力明顯枯竭。"))
     if extras.get("odd_intraday_shares") is not None:
@@ -368,6 +485,14 @@ def build_context(session, date, extras, gen_time):
                        if retail_chg_pp is not None else "（無上週對照，首次快照）") + "。")
     else:
         sec1.append(f"**期貨散戶多空比與集保週資料**：{fut_txt}；⚠️ 集保週資料未取得。")
+    if mdj_rec is not None:
+        sec1.append(
+            f"**MoneyDJ 大盤散戶指標**：買進指標 **{mdj_rec['buy_pct']:.2f}%** vs 賣出指標 "
+            f"**{mdj_rec['sell_pct']:.2f}%**，買賣淨差 **{mdj_rec['net_pct']:+.2f}%**"
+            f"（{mdj_date}，MoneyDJ ZBM；負值愈大代表散戶賣壓沉重、長線反向機會升溫）。"
+        )
+    else:
+        sec1.append("**MoneyDJ 大盤散戶指標**：⚠️ 未取得或目標日不在近期 90 日視窗內。")
 
     sec2 = []
     if t86.get("ok"):
@@ -403,14 +528,40 @@ def build_context(session, date, extras, gen_time):
                    "大戶賣壓收斂或轉買，籌碼漸趨穩定。"))
 
     sec3 = []
-    sec3.append(f"**均線與乖離**：收盤 {last_close:.2f} 元，20MA {tech['ma20']:.2f} 元"
-                f"（乖離 {tech['dev20']:+.2f}%）、60MA {tech['ma60']:.2f} 元"
-                f"（乖離 {tech['dev60']:+.2f}%）、240MA {tech['ma240']:.2f} 元"
-                f"（乖離 {tech['dev240']:+.2f}%），三線全數跌破，長線嚴重超跌。")
-    sec3.append(f"**動能指標與量價**：RSI14 {tech['rsi14']:.1f}、KD K={tech['k9']} D={tech['d9']}；"
-                f"今日成交量 {fmt_int(tech['vol'])} 股，為 20 日均量 {tech['vol_ratio']:.2f} 倍"
-                f"（恐慌爆量換手）；5 日漲跌 {tech['chg_5d']:+.2f}%、1 個月 {tech['chg_1m']:+.2f}%、"
-                f"52 週高 {tech['high52w']:.2f}／低 {tech['low52w']:.2f} 元。")
+    broken_cnt = sum(1 for k in ("dev20", "dev60", "dev240")
+                     if tech.get(k) is not None and tech[k] < 0)
+    if tech.get("dev240") is None:
+        ma_comment = "部分長天期均線尚在累積資料。"
+    elif broken_cnt == 3:
+        avg_d = (tech["dev20"] + tech["dev60"] + tech["dev240"]) / 3
+        ma_comment = "三線全數跌破，長線嚴重超跌。" if avg_d <= -8 else "三線全數跌破，技術面偏弱。"
+    elif broken_cnt == 2:
+        ma_comment = "跌破兩條均線，中短線整理格局。"
+    elif broken_cnt == 1:
+        ma_comment = "僅短線回測均線，中長線結構仍守穩。"
+    else:
+        ma_comment = "三線全數站上，呈多頭排列。"
+
+    vr = tech.get("vol_ratio")
+    if vr is None:
+        vol_comment = "量能基準不足"
+    elif vr >= 1.5:
+        vol_comment = "恐慌／積極爆量換手" if (tech.get("chg_5d") or 0) < 0 else "帶量攻擊換手"
+    elif vr >= 1.2:
+        vol_comment = "溫和放量"
+    elif vr < 0.8:
+        vol_comment = "量縮沉澱觀望"
+    else:
+        vol_comment = "量能正常"
+
+    sec3.append(f"**均線與乖離**：{px_tag} {_f(last_close)} 元，20MA {_f(tech.get('ma20'))} 元"
+                f"（乖離 {_f(tech.get('dev20'), '+.2f', '%')}）、60MA {_f(tech.get('ma60'))} 元"
+                f"（乖離 {_f(tech.get('dev60'), '+.2f', '%')}）、240MA {_f(tech.get('ma240'))} 元"
+                f"（乖離 {_f(tech.get('dev240'), '+.2f', '%')}），{ma_comment}")
+    sec3.append(f"**動能指標與量價**：RSI14 {_f(tech.get('rsi14'), '.1f')}、KD K={tech.get('k9') or '—'} D={tech.get('d9') or '—'}；"
+                f"成交量 {fmt_int(tech.get('vol'))} 股，為 20 日均量 {_f(vr)} 倍"
+                f"（{vol_comment}）；5 日漲跌 {_f(tech.get('chg_5d'), '+.2f', '%')}、1 個月 {_f(tech.get('chg_1m'), '+.2f', '%')}、"
+                f"52 週高 {_f(tech.get('high52w'))}／低 {_f(tech.get('low52w'))} 元。")
     if premium is not None and nav is not None:
         sec3.append(f"**折溢價狀態**：市價 {last_close:.2f} 元 vs 淨值 {nav:.2f} 元，"
                     f"折溢價 {premium:+.2f}%（{nav_source}）。"
@@ -436,15 +587,22 @@ def build_context(session, date, extras, gen_time):
                 + ("；" + extras.get("news_bullets", "") if extras.get("news_bullets") else ""))
     if extras.get("night_futures"):
         sec4.append(f"**台指期夜盤**：{extras['night_futures']}")
+    if fg_rec is not None:
+        fg_rt = f"（{fg_rec['rating']}）" if fg_rec.get("rating") else ""
+        sec4.append(
+            f"**CNN 恐懼貪婪指數**：**{fg_rec['score']:.1f} / 100**{fg_rt}"
+            f"（{fg_date}，CNN Fear & Greed；≤25 極度恐懼常對應長線買點，≥75 須防追高）。"
+        )
+    else:
+        sec4.append("**CNN 恐懼貪婪指數**：⚠️ 未取得。")
     if extras.get("news_items"):
         for n in extras["news_items"]:
             sec4.append(f"**消息**：{n}")
 
     sec5 = []
-    sec5.append(f"**若續跌**：觀察 {sup1_v:.2f} 元（近 20 日最低價）與 {sup2_v:.2f} 元"
-                f"（52 週最低價）是否守住；零股量縮至前 5 日中位數 0.4 倍以下、"
+    sec5.append(f"**若續跌**：觀察 {sup1} 與 {sup2} 是否守住；零股量縮至前 5 日中位數 0.4 倍以下、"
                 f"折價超過 -0.3%、維持率跌破 140% 任兩項出現，即啟動第一批買入。")
-    sec5.append(f"**若反彈**：須站回 {res1_v:.2f} 元（前一日收盤）且 20MA {res2_v:.2f} 元"
+    sec5.append(f"**若反彈**：須站回 {res1} 且 {res2} "
                 f"不再快速下彎、外資 0050 賣超縮至 2,000 萬股以下，方視為止穩而非逃命波；"
                 f"否則反彈先視為減碼／觀望。")
     sec5.append("**觸發加碼條件（任 2 項）**：(1) 零股急凍（低於前 5 日中位數 0.4 倍）；"
@@ -455,7 +613,7 @@ def build_context(session, date, extras, gen_time):
                 "避免在事件當日重壓。")
 
     sources = [
-        f"0050 日線：TWSE STOCK_DAY（{tech['last_date'].isoformat()} 收盤，13 個月共 {tech['n_days']} 個交易日）",
+        f"0050 日線：TWSE {'MIS 即時報價＋' if mis_used else ''}STOCK_DAY（{tech['last_date'].isoformat()}，13 個月共 {tech['n_days']} 個交易日，已分割還原）",
         f"加權指數：{taiex.get('source', 'TWSE MI_INDEX')}（{taiex.get('date', date).isoformat() if isinstance(taiex.get('date'), dt.date) else date.isoformat()}）",
         f"三大法人全市場：TWSE BFI82U（{bfi.get('date', '—') if bfi.get('ok') else '未取得'}）",
         f"0050 三大法人：TWSE T86（{t86.get('date', '—') if t86.get('ok') else '未取得'}）",
@@ -465,6 +623,8 @@ def build_context(session, date, extras, gen_time):
         f"集保週資料：HiStock 集保戶股權分散表（{tdcc.get('date', '未取得') if tdcc.get('ok') else '未取得'}）",
         f"淨值／折溢價：{nav_source if nav_source else '未取得'}",
         f"美股：yfinance（{us_items.get('S&P500', {}).get('date', '未取得')}）",
+        f"CNN 恐懼貪婪指數：{fg_raw.get('source', 'CNN Fear & Greed')}（{fg_date or '未取得'}）",
+        f"MoneyDJ 散戶指標：{mdj_raw.get('source', 'MoneyDJ ZBM')}（{mdj_date or '未取得'}）",
         "國安基金／消息面：browser.search 新聞（由排程代理於執行時查詢，見 --extras）",
     ]
 
@@ -476,11 +636,11 @@ def build_context(session, date, extras, gen_time):
         "score_rows": [
             ("散戶銀彈消耗度與買力枯竭", s1, 40,
              _trunc("；".join(d.split("→")[0].strip() for d in det1[:2]))),
-            ("技術面位階與超跌程度", s2, 25,
+            ("技術面位階與超跌程度（強化乖離）", s2, 25,
              _trunc(det2[0].split("→")[0].strip())),
-            ("大戶與法人籌碼轉折", s3, 20,
+            ("大戶與法人籌碼轉折", s3, 15,
              _trunc(det3[0].split("→")[0].strip())),
-            ("國安基金與消息面", s4, 15,
+            ("恐懼貪婪與國安消息", s4, 20,
              _trunc(det4[0].split("→")[0].strip())),
         ],
         "sec1": sec1, "sec2": sec2, "sec3": sec3, "sec4": sec4, "sec5": sec5,
@@ -495,6 +655,8 @@ def build_context(session, date, extras, gen_time):
                 "premium": premium, "nav": nav, "tdcc": tdcc, "nsf": nsf,
                 "mtx_retail_ratio": extras.get("mtx_retail_ratio"),
                 "gov_bank_net_bn": extras.get("gov_bank_net_bn"),
+                "fg_raw": fg_raw, "mdj_raw": mdj_raw,
+                "fg_score": fg_score, "mdj_rec": mdj_rec,
                 "extras": extras},
     }
     return ctx, ""
@@ -658,7 +820,18 @@ def main(argv=None):
           f"{ctx['score_total']}/100 {band(ctx['score_total'])[0]}｜"
           f"散戶銀彈階段 {ctx['stage']}", flush=True)
 
-    # ---- 歷史 CSV upsert（--dry-run 時寫入 out-dir 副本）----
+    # ---- 歷史 CSV & 情緒 sidecar JSON upsert（--dry-run 時寫入 out-dir 副本）----
+    sentiment_path = (os.path.join(out_dir, "0050_sentiment.json")
+                      if dry_run else SENTIMENT_PATH)
+    try:
+        upsert_sentiment_json(
+            sentiment_path,
+            ctx["raw"].get("fg_raw"),
+            ctx["raw"].get("mdj_raw"),
+        )
+    except Exception as e:
+        print(f"警告：sentiment JSON 寫入失敗：{e}", flush=True)
+
     row = None
     try:
         row = ctx_to_csv_row(ctx, session, gen_time)
@@ -686,6 +859,9 @@ def main(argv=None):
         index_links = build_index_links(out_dir, repo_path)
         support = f"{ctx['support1']} / {ctx['support2']}"
         resist = f"{ctx['resist1']} / {ctx['resist2']}"
+        chart_json_out = (os.path.join(out_dir, "0050_chart.json")
+                          if dry_run else os.path.join(REPO_ROOT, "data", "0050_chart.json"))
+        export_chart_json(history_path, chart_json_out, ctx["date"])
         html = render_html(row, data, sections, support, resist,
                            ctx["core_line"], index_links, gen_time,
                            ctx["date"].isoformat(), ctx["session_label"])

@@ -19,6 +19,7 @@ Proxy 拼接：以日報酬無縫拼接成連續序列（上市前用 proxy 報�
       標的須上市滿 252 個交易日（具備完整 1 年計算視窗）才可加入當期候選池。
 執行方式：每月最後交易日收盤後決定權重，於次月第一個交易日收盤價執行。
 """
+import argparse
 import json
 import math
 import os
@@ -46,7 +47,7 @@ PROXY_DEF = "SHY"
 IRX = "^IRX"
 
 START = "2004-01-01"          # 下載起點（含暖機）；策略實盤期自 2006-01-01
-END = "2026-12-12"            # yfinance end 為 exclusive；最新完整交易日為 2006-12-10 之後
+END = None                    # None = 自動抓到最新完整交易日（可用 --end 覆寫）
 STRATEGY_START = "2006-01-01"
 LOOKBACK_SHARPE = 252         # 1 年
 LOOKBACK_MOM = 252            # 12 個月
@@ -56,7 +57,33 @@ MA_LONG = 200
 TOP_N_MAIN = 7
 TOP_N_CTRL = 6
 COST = 0.001                  # 單邊 0.1%
-RISK_FREE = 0.0               # 績效指標以無風險利率 0 計算，並於報告註明
+CLUSTER_LIMITS = {
+    "semi_etf": ({"SMH", "SOXX"}, 1),
+    "semi_stock": ({"NVDA", "AVGO", "AMD", "TSM", "QCOM", "MU", "SNPS"}, 3),
+}
+
+
+def select_with_cluster_cap(elig: pd.DataFrame, top_n: int) -> pd.DataFrame:
+    """依綜合分數由高到低選股，並限制高度重疊族群（半導體 ETF/個股）上限。"""
+    if elig.empty:
+        return elig
+    counts = {k: 0 for k in CLUSTER_LIMITS}
+    chosen = []
+    for ticker in elig.index:
+        blocked = False
+        for cname, (members, cap) in CLUSTER_LIMITS.items():
+            if ticker in members and counts[cname] >= cap:
+                blocked = True
+                break
+        if blocked:
+            continue
+        chosen.append(ticker)
+        for cname, (members, _cap) in CLUSTER_LIMITS.items():
+            if ticker in members:
+                counts[cname] += 1
+        if len(chosen) >= top_n:
+            break
+    return elig.loc[chosen]
 
 STRESS_PERIODS = {
     "2008 金融海嘯": ("2007-10-09", "2009-03-09"),
@@ -139,7 +166,7 @@ def zscore(s: pd.Series) -> pd.Series:
     return (s - s.mean()) / s.std(ddof=1)
 
 
-def compute_factors(prices: pd.DataFrame, idx: int):
+def compute_factors(prices: pd.DataFrame, idx: int, rf_daily: pd.Series = None):
     """在位置 idx（月末）計算各標的因子；回傳 DataFrame（ticker 為 index）。
     標的須有 252 日完整無 NaN 歷史才納入（動態上市處理）。"""
     rets = prices.pct_change()
@@ -154,7 +181,12 @@ def compute_factors(prices: pd.DataFrame, idx: int):
         r = rets[t].iloc[idx - LOOKBACK_SHARPE + 1: idx + 1]
         if r.isna().sum() > 0 or r.std(ddof=1) == 0:
             continue
-        sharpe = (r.mean() - RISK_FREE / 252) / r.std(ddof=1) * math.sqrt(252)
+        if rf_daily is not None:
+            rf_win = rf_daily.reindex(r.index).fillna(0.0)
+            ex_r = r - rf_win
+            sharpe = ex_r.mean() / ex_r.std(ddof=1) * math.sqrt(252) if ex_r.std(ddof=1) > 0 else 0.0
+        else:
+            sharpe = r.mean() / r.std(ddof=1) * math.sqrt(252)
         mom = p.iloc[idx - SKIP_MOM] / p.iloc[idx - LOOKBACK_MOM] - 1
         r60 = rets[t].iloc[idx - LOOKBACK_VOL + 1: idx + 1]
         vol60 = r60.std(ddof=1) * math.sqrt(252)
@@ -175,7 +207,7 @@ def compute_factors(prices: pd.DataFrame, idx: int):
 
 
 def run_strategy(prices: pd.DataFrame, bench_price: pd.Series, def_rets: pd.Series,
-                 top_n: int, month_end_pos, exec_start: int):
+                 top_n: int, month_end_pos, exec_start: int, rf_daily: pd.Series = None):
     """執行月度再平衡策略，回傳 (每日淨值序列, 交易紀錄, 年均換手率)。"""
     rets = prices.pct_change()
     tickers = list(prices.columns)
@@ -203,9 +235,9 @@ def run_strategy(prices: pd.DataFrame, bench_price: pd.Series, def_rets: pd.Seri
         value = sum(positions.values()) + def_pos + cash
         if i in rebalance_exec_days:
             month_end_idx = i - 1
-            f = compute_factors(prices, month_end_idx)
+            f = compute_factors(prices, month_end_idx, rf_daily=rf_daily)
             elig = f[f["above_ma"]].sort_values("score", ascending=False) if not f.empty else pd.DataFrame()
-            picks = elig.head(top_n)
+            picks = select_with_cluster_cap(elig, top_n)
             target = {}
             if not picks.empty:
                 w = (1.0 / picks["vol60"])
@@ -295,8 +327,8 @@ def equal_weight_benchmark(prices: pd.DataFrame, month_end_pos, exec_start: int)
     return curve, ann_turnover
 
 
-def metrics(equity: pd.Series, ann_turnover=None):
-    """績效指標（Sharpe/Sortino 以無風險利率 0 計算）。"""
+def metrics(equity: pd.Series, ann_turnover=None, rf_daily: pd.Series = None):
+    """績效指標（若提供 rf_daily 則以 ^IRX 國庫券殖利率計算超額 Sharpe/Sortino）。"""
     eq = equity.dropna()
     daily = eq.pct_change().dropna()
     n_days = len(daily)
@@ -304,9 +336,10 @@ def metrics(equity: pd.Series, ann_turnover=None):
     total_ret = eq.iloc[-1] / eq.iloc[0] - 1
     cagr = (eq.iloc[-1] / eq.iloc[0]) ** (1.0 / years) - 1 if years > 0 else float("nan")
     ann_vol = daily.std(ddof=1) * math.sqrt(252)
-    sharpe = daily.mean() / daily.std(ddof=1) * math.sqrt(252) if daily.std(ddof=1) > 0 else float("nan")
-    downside = daily[daily < 0]
-    sortino = (daily.mean() / downside.std(ddof=1) * math.sqrt(252)) if len(downside) > 1 and downside.std(ddof=1) > 0 else float("nan")
+    ex = daily - rf_daily.reindex(daily.index).fillna(0.0) if rf_daily is not None else daily
+    sharpe = ex.mean() / ex.std(ddof=1) * math.sqrt(252) if ex.std(ddof=1) > 0 else float("nan")
+    downside = ex[ex < 0]
+    sortino = (ex.mean() / downside.std(ddof=1) * math.sqrt(252)) if len(downside) > 1 and downside.std(ddof=1) > 0 else float("nan")
     dd = eq / eq.cummax() - 1
     mdd = dd.min()
     calmar = cagr / abs(mdd) if mdd != 0 else float("nan")
@@ -353,16 +386,21 @@ def annual_returns(eq: pd.Series):
     return {str(d.year): round(float(v) * 100, 2) for d, v in yearly.items()}
 
 
-def main():
-    print(f"資料下載期間：{START} ~ {END}（還原除權息收盤價）", flush=True)
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="20 年多因子策略歷史回測")
+    ap.add_argument("--end", default=END, help="結束日期 YYYY-MM-DD（預設抓到最新）")
+    args = ap.parse_args(argv)
+    print(f"資料下載期間：{START} ~ {args.end or '最新'}（還原除權息收盤價）", flush=True)
     all_tickers = POOL + [PRIMARY_DEF, PROXY_SP, PROXY_NQ, PROXY_DEF, IRX]
-    prices = download_prices(all_tickers, START, END, "20Y")
+    prices = download_prices(all_tickers, START, args.end, "20Y")
     if prices.empty:
         print("嚴重錯誤：完全抓不到價格資料，程式結束。", flush=True)
         sys.exit(1)
     missing = [t for t in all_tickers if t not in prices.columns or prices[t].dropna().empty]
     print(f"成功抓取 {len(prices.columns)} 檔；完全無資料：{missing}", flush=True)
     print(f"資料最後日期：{prices.index[-1].date()}，共 {len(prices)} 個交易日", flush=True)
+
+    rf_daily = (prices[IRX].ffill().fillna(0.0) / 100.0) / 252.0 if IRX in prices.columns else pd.Series(0.0, index=prices.index)
 
     # ---- Proxy 拼接 ----
     sp_synth, sp_switch, _ = build_synthetic(prices[PRIMARY_SP], prices[PROXY_SP], label="S&P 500 (SPY→VOO)")
@@ -384,20 +422,20 @@ def main():
     print(f"實盤期間：{start_date.date()} ~ {pool_prices.index[-1].date()}", flush=True)
 
     eq_main, trades_main, to_main = run_strategy(pool_prices, sp_synth, def_rets, TOP_N_MAIN,
-                                                 month_end_pos, exec_start)
+                                                 month_end_pos, exec_start, rf_daily=rf_daily)
     eq_ctrl, trades_ctrl, to_ctrl = run_strategy(pool_prices, sp_synth, def_rets, TOP_N_CTRL,
-                                                 month_end_pos, exec_start)
+                                                 month_end_pos, exec_start, rf_daily=rf_daily)
     eq_ew, to_ew = equal_weight_benchmark(pool_prices, month_end_pos, exec_start)
     # 基準 buy & hold（合成序列，於實盤起點歸一化為 1.0）
     eq_sp = sp_synth.iloc[exec_start:] / sp_synth.iloc[exec_start]
     eq_nq = nq_synth.iloc[exec_start:] / nq_synth.iloc[exec_start]
 
     results = {
-        "20年多因子 Top7（主）": metrics(eq_main, to_main),
-        "20年多因子 Top6（對照）": metrics(eq_ctrl, to_ctrl),
-        "S&P 500 合成 (SPY/VOO) Buy&Hold": metrics(eq_sp, 0.0),
-        "Nasdaq 100 合成 (QQQ/QQQM) Buy&Hold": metrics(eq_nq, 0.0),
-        "動態等權重基準": metrics(eq_ew, to_ew),
+        "20年多因子 Top7（主）": metrics(eq_main, to_main, rf_daily=rf_daily),
+        "20年多因子 Top6（對照）": metrics(eq_ctrl, to_ctrl, rf_daily=rf_daily),
+        "S&P 500 合成 (SPY/VOO) Buy&Hold": metrics(eq_sp, 0.0, rf_daily=rf_daily),
+        "Nasdaq 100 合成 (QQQ/QQQM) Buy&Hold": metrics(eq_nq, 0.0, rf_daily=rf_daily),
+        "動態等權重基準": metrics(eq_ew, to_ew, rf_daily=rf_daily),
     }
     # 超額報酬（CAGR 差值，vs S&P 500 合成）
     excess_cagr = results["20年多因子 Top7（主）"]["cagr_pct"] - results["S&P 500 合成 (SPY/VOO) Buy&Hold"]["cagr_pct"]
@@ -483,8 +521,8 @@ def main():
         "data_start": START, "data_end": str(prices.index[-1].date()),
         "strategy_start": str(start_date.date()),
         "strategy_end": str(pool_prices.index[-1].date()),
-        "execution": "月末收盤決定權重，次月首個交易日收盤執行；成本單邊 0.1%",
-        "risk_free_note": "Sharpe/Sortino 以無風險利率 0 計算",
+        "execution": "月末收盤決定權重，次月首個交易日收盤執行；成本單邊 0.1%；同質半導體族群設選股上限（ETF≤1、個股≤3）",
+        "risk_free_note": "Sharpe/Sortino 以 ^IRX 國庫券殖利率動態扣除計算超額報酬",
         "splice": {
             "sp500": {"proxy": PROXY_SP, "primary": PRIMARY_SP, "switch_date": sp_switch,
                       "note": f"{PROXY_SP} 日報酬向前拼接至 {PRIMARY_SP} 上市日 {sp_switch}，之後用 {PRIMARY_SP} 報酬"},
