@@ -1001,11 +1001,11 @@
       "rating": "extreme fear"
     },
     "2026-12-11": {
-      "score": 24.46,
-      "rating": "extreme fear"
+      "score": 27.8,
+      "rating": "fear"
     },
     "2026-12-14": {
-      "score": 24.46,
+      "score": 23.94,
       "rating": "extreme fear"
     }
   },
@@ -1549,7 +1549,13 @@
       "sell_pct": 3.27,
       "net_pct": -0.24,
       "taiex": 36814.39
+    },
+    "2026-12-14": {
+      "buy_pct": 2.66,
+      "sell_pct": 3.07,
+      "net_pct": -0.41,
+      "taiex": 37028.17
     }
   },
-  "updated_at": "2026-12-14T19:47:35+08:00"
+  "updated_at": "2026-12-15T11:37:52+08:00"
 }
