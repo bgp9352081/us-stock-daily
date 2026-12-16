@@ -150,6 +150,7 @@ def build_context(session, date, extras, gen_time):
     tz = dt.timezone(dt.timedelta(hours=8))
     today_tw = dt.datetime.now(tz).date()
     is_historical_rerun = date < today_tw
+    report_date = date
 
     # ---- 價格與技術面（TWSE STOCK_DAY，13 個月＋歷史月快取）----
     cache_dir = os.path.join(STATE_DIR, "stock_day_cache")
@@ -205,9 +206,14 @@ def build_context(session, date, extras, gen_time):
         if not daily:
             return None, f"{date.isoformat()} 無任何 0050 成交資料，無法產報告。"
         last_date = max(daily)
-        if session != "pre":
+        if session == "pre" and not is_historical_rerun:
+            # 盤前報告日期維持今日，價格與籌碼以最近交易日收盤為基準
+            warnings.append(f"盤前基準：{date.isoformat()} 尚未開盤，價格與籌碼以最近交易日 "
+                            f"{last_date.isoformat()} 收盤為基準。")
+        else:
             warnings.append(f"STOCK_DAY：{date.isoformat()} 尚無成交資料，改以最近交易日 "
                             f"{last_date.isoformat()} 為基準日。")
+            report_date = last_date
         date = last_date
     tech = compute_technicals(daily)
     closes_sorted = sorted(daily)
@@ -381,7 +387,7 @@ def build_context(session, date, extras, gen_time):
             pass
 
     # ---- 美股（盤前/收盤參考）----
-    us = fetch_us_markets(as_of=date)
+    us = fetch_us_markets(as_of=report_date)
 
     # ---- MoneyDJ 大盤散戶指標 & CNN Fear & Greed Index ----
     mdj_raw = fetch_moneydj_retail()
@@ -675,7 +681,7 @@ def build_context(session, date, extras, gen_time):
     ]
 
     ctx = {
-        "session_label": SESSION_LABEL[session], "date": date,
+        "session_label": SESSION_LABEL[session], "date": report_date,
         "gen_time": gen_time, "tech": tech, "taiex": taiex,
         "score_total": total, "stage": stage, "core_line": core,
         "support1": sup1, "support2": sup2, "resist1": res1, "resist2": res2,

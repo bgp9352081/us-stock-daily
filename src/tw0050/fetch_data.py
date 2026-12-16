@@ -458,8 +458,11 @@ def fetch_mis_realtime():
     if not arr:
         return {"ok": False, "note": "MIS 無 msgArray"}
     r = arr[0]
+    # pz/z 有時回傳 "-"（2026-12-16 盤中實測），改以 trade.z 最近成交價為準
+    price = (num(r.get("pz")) or num(r.get("z"))
+             or num((r.get("trade") or {}).get("z")))
     return {"ok": True, "source": "TWSE MIS 即時報價",
-            "price": num(r.get("pz")), "open": num(r.get("o")),
+            "price": price, "open": num(r.get("o")),
             "high": num(r.get("h")), "low": num(r.get("l")),
             "prev_close": num(r.get("y")),
             "volume": num(r.get("v")), "odd_lot_shares": num(r.get("ov")),
