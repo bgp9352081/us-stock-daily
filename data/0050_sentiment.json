@@ -1009,11 +1009,11 @@
       "rating": "fear"
     },
     "2026-12-15": {
-      "score": 23.77,
+      "score": 24.03,
       "rating": "extreme fear"
     },
     "2026-12-16": {
-      "score": 23.77,
+      "score": 21.71,
       "rating": "extreme fear"
     }
   },
@@ -1577,5 +1577,5 @@
       "taiex": 36866.52
     }
   },
-  "updated_at": "2026-12-16T22:07:12+08:00"
+  "updated_at": "2026-12-17T01:44:45+08:00"
 }
