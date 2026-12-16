@@ -15,7 +15,8 @@
   - 大盤融資維持率＋外資台指期淨空單：FunSTX 籌碼表（靜態 HTML 表格）
   - 0050 零股成交量：TWSE TWT53U 盤後零股交易行情單
   - 集保週資料：HiStock 集保戶股權分散表（TDCC 資料鏡像）
-  - 0050 淨值／折溢價：鉅亨網淨值與折溢價頁（內嵌 JSON，約落後 1 日）
+  - 0050 淨值／折溢價：Goodinfo 當日淨值（extras 優先，程式自抓為備援；
+    鉅亨網落後一日淨值已停用，避免同日分數因來源跳動）
   - 美股／S&P／費半／台積電 ADR：yfinance（僅美股；0050 不用 yfinance）
   - 0050 即時價（盤中）：TWSE MIS getStockInfo.jsp
 """
@@ -422,28 +423,43 @@ def fetch_histock_equity():
 
 
 
-def fetch_cnyes_nav():
-    """0050 淨值/折溢價（鉅亨網淨值與折溢價頁，內嵌 JSON）。
-    注意：該頁約落後 1 日，務必以內嵌資料的實際日期驗證。"""
-    url = "https://www.cnyes.com/twstock/etf/detail/discount-premium"
-    try:
-        html = http_get(url, timeout=40).decode("utf-8", "ignore")
-    except Exception as e:
-        return {"ok": False, "note": f"鉅亨網抓取失敗：{e}"}
-    # 內嵌 JSON 含 0050 的市價/淨值/折溢價
-    m = re.search(r'"stockId":\s*"?0050"?.{0,600}?"netValueMarketPrice":\s*([\d\.]+)'
-                  r'.{0,300}?"premiumDiscountMarketPrice":\s*"?([+\-\d\.]+)"?',
-                  html)
-    if not m:
-        m = re.search(r'0050.{0,400}?netValueMarketPrice\\?":\s*([\d\.]+)'
-                      r'.{0,400}?premiumDiscountMarketPrice\\?":\s*"?([+\-\d\.]+)',
-                      html)
-    if not m:
-        return {"ok": False, "note": "鉅亨網頁面解析不到 0050 淨值 JSON"}
-    return {"ok": True, "source": "鉅亨網 淨值與折溢價",
-            "nav": num(m.group(1)), "premium_pct": num(m.group(2)),
-            "date_note": "頁面資料約落後 1 日，需以市價日期驗證"}
+def fetch_goodinfo_nav():
+    """0050 淨值/折溢價（Goodinfo ETF 明細頁，當日淨值）。
 
+    折溢價來源統一用 Goodinfo（2026-12-16 決定）：鉅亨網淨值約落後
+    1 日，與 Goodinfo 當日淨值同日可差 6 分，已停用為備援。
+    注意：Goodinfo 對程式化抓取常回 403（2026-12-16 實測，curl_cffi
+    chrome TLS 偽裝亦然）；抓不到就回 ok=False，由呼叫端以中性計分，
+    排程 extras 帶入的 Goodinfo 淨值仍為主要來源。"""
+    url = "https://goodinfo.tw/tw/ETFDetail.asp?STOCK_ID=0050"
+    html = None
+    try:
+        from curl_cffi import requests as cffi_req
+        resp = cffi_req.get(url, impersonate="chrome120", timeout=25,
+                            headers={"Accept-Language": "zh-TW,zh;q=0.9",
+                                     "Referer": "https://goodinfo.tw/"})
+        if resp.status_code == 200:
+            html = resp.text
+        else:
+            return {"ok": False,
+                    "note": f"Goodinfo 抓取失敗：HTTP {resp.status_code}"}
+    except Exception as e:
+        return {"ok": False,
+                "note": f"Goodinfo 抓取失敗：{str(e).split('.')[0][:60]}"}
+    # 淨值與折溢價欄位（頁面標籤後接數值，容忍 HTML 標籤間隔）
+    m_nav = re.search(r"淨值(?:日期)?[^0-9]{0,80}?(\d{2,3}\.\d{2})", html)
+    m_prem = re.search(r"折溢價[^+\-0-9]{0,80}?([+\-]?\d+\.\d+)\s*%", html)
+    m_date = re.search(r"(20\d{2})[/-](\d{1,2})[/-](\d{1,2})", html)
+    if not m_nav or not m_prem:
+        return {"ok": False, "note": "Goodinfo 頁面解析不到 0050 淨值/折溢價"}
+    nav_date = None
+    if m_date:
+        nav_date = (f"{m_date.group(1)}-{int(m_date.group(2)):02d}"
+                    f"-{int(m_date.group(3)):02d}")
+    return {"ok": True, "source": "Goodinfo 淨值",
+            "nav": num(m_nav.group(1)), "premium_pct": num(m_prem.group(1)),
+            "date": nav_date,
+            "date_note": "Goodinfo 當日淨值" + (f"（{nav_date}）" if nav_date else "")}
 
 
 def fetch_mis_realtime():

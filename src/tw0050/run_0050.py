@@ -35,8 +35,8 @@ import os
 import sys
 
 from tw0050.fetch_data import (
-    fetch_bfi82u, fetch_cnyes_nav, fetch_fear_greed, fetch_fugle_intraday_flow,
-    fetch_funstx_chips, fetch_histock_equity, fetch_margin, fetch_margin_stock,
+    fetch_bfi82u, fetch_fear_greed, fetch_fugle_intraday_flow,
+    fetch_funstx_chips, fetch_goodinfo_nav, fetch_histock_equity, fetch_margin, fetch_margin_stock,
     fetch_mis_realtime, fetch_moneydj_retail, fetch_odd_lot,
     fetch_odd_lot_history, fetch_stock_day_months, fetch_t86, fetch_taiex,
     fetch_us_markets, fmt_int, fmt_money_yi, is_trading_day,
@@ -339,21 +339,24 @@ def build_context(session, date, extras, gen_time):
                 warnings.append(f"零股成交量：改以 MIS 即時零股量 "
                                 f"{fmt_int(mis['odd_lot_shares'])} 股輔助判讀（盤中累計）。")
 
-    # ---- 折溢價 ----
+    # ---- 折溢價（來源統一 Goodinfo 當日淨值，2026-12-16 決定）----
+    # 優先序：extras（排程帶入 Goodinfo）→ 程式自抓 Goodinfo → ⚠️ 中性計分。
+    # 鉅亨網落後一日淨值已停用，避免同日分數因來源跳動（實測差 6 分）。
     nav = extras.get("nav")
     premium = extras.get("premium_pct")
     nav_source = extras.get("nav_source")
     if nav is None:
         if is_historical_rerun:
-            warnings.append("折溢價：歷史日期重跑且無 extras，鉅亨網端點僅回傳最新值，本項以中性計分（防時間穿越）。")
+            warnings.append("折溢價：歷史日期重跑且 extras 無折溢價，Goodinfo 端點僅回傳最新值，本項以中性計分（防時間穿越）。")
         else:
-            cn = fetch_cnyes_nav()
-            if cn.get("ok"):
-                nav, premium = cn.get("nav"), cn.get("premium_pct")
-                nav_source = cn.get("source") + "（資料約落後 1 日，僅供參考）"
+            gi = fetch_goodinfo_nav()
+            if gi.get("ok"):
+                nav, premium = gi.get("nav"), gi.get("premium_pct")
+                nav_source = gi.get("source") + (
+                    f"（淨值日期 {gi['date']}）" if gi.get("date") else "（當日淨值）")
             else:
-                warnings.append(f"折溢價：{cn.get('note')}；改以昨日折溢價或市價與淨值差輔助，"
-                                f"本項以中性計分。")
+                warnings.append(f"折溢價：{gi.get('note')}；本項以中性計分"
+                                f"（不以落後一日淨值替代）。")
 
     # ---- 集保週資料 ----
     tdcc = fetch_histock_equity()

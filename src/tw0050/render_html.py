@@ -797,7 +797,7 @@ def render_fragment(row, data, sections, support, resist, core_line,
 
 {index_html}
 
-<div class="note">資料來源與時間：0050 價量與均線/RSI 為證交所 STOCK_DAY 日線（已還原分割）；三大法人為證交所 T86/BFI82U；零股為證交所 TWT53U／盤中零股排行；融資為證交所 MI_MARGN／openapi（個股）；維持率與外資期貨空單為 FunSTX 籌碼表；集保週資料為 HiStock 集保戶股權分散表；淨值／折溢價為鉅亨網／元大投信；美股為 yfinance；國安基金／消息面為公開新聞。未取得的數據皆標註 ⚠️，絕不編造。</div>
+<div class="note">資料來源與時間：0050 價量與均線/RSI 為證交所 STOCK_DAY 日線（已還原分割）；三大法人為證交所 T86/BFI82U；零股為證交所 TWT53U／盤中零股排行；融資為證交所 MI_MARGN／openapi（個股）；維持率與外資期貨空單為 FunSTX 籌碼表；集保週資料為 HiStock 集保戶股權分散表；淨值／折溢價為 Goodinfo 當日淨值；美股為 yfinance；國安基金／消息面為公開新聞。未取得的數據皆標註 ⚠️，絕不編造。</div>
 <div class="note">免責聲明：本報告為自動化公開數據整理與策略評分，僅供個人長期投資紀律參考，不構成投資建議。</div>
 </div>"""
 

@@ -63,7 +63,7 @@
 
 | 步驟 | 內容 |
 | --- | --- |
-| 抓取 | TWSE STOCK_DAY（0050 日線，13 個月算 240MA）、T86（0050 三大法人）、BFI82U（全市場三大法人，舊式端點／RWD）、MI_MARGN（大盤融資融券，當日約 19:00 後公布）、TWT53U（盤後零股）、FunSTX 籌碼表（維持率＋外資台指期淨空單）、HiStock 集保股權分散表（週）、鉅亨網淨值／折溢價、**Fugle MarketData 盤中逐筆**（`FUGLE_API_KEY` 選填，統計盤中大戶 ≥10 張／散戶 ≤5 張買賣力、外盤比、五檔失衡與即時零股）、**CNN Fear & Greed Index**（`curl_cffi` chrome TLS）、**MoneyDJ ZBM 大盤散戶指標**（買進／賣出／淨差＋近90日）、TWSE MIS 即時價（盤中）、yfinance（美股／^TWII，**0050 日線不用 yfinance**） |
+| 抓取 | TWSE STOCK_DAY（0050 日線，13 個月算 240MA）、T86（0050 三大法人）、BFI82U（全市場三大法人，舊式端點／RWD）、MI_MARGN（大盤融資融券，當日約 19:00 後公布）、TWT53U（盤後零股）、FunSTX 籌碼表（維持率＋外資台指期淨空單）、HiStock 集保股權分散表（週）、Goodinfo 淨值／折溢價（extras 優先、程式自抓備援，鉅亨落後值已停用）、**Fugle MarketData 盤中逐筆**（`FUGLE_API_KEY` 選填，統計盤中大戶 ≥10 張／散戶 ≤5 張買賣力、外盤比、五檔失衡與即時零股）、**CNN Fear & Greed Index**（`curl_cffi` chrome TLS）、**MoneyDJ ZBM 大盤散戶指標**（買進／賣出／淨差＋近90日）、TWSE MIS 即時價（盤中）、yfinance（美股／^TWII，**0050 日線不用 yfinance**） |
 | 補充 | worker（排程）先以 browser.search 抓新聞／國安基金／淨值，寫入 `state/extras_YYYY-MM-DD_<session>.json`，再以 `--extras` 傳入；無 extras 時用預設值（國安基金 none、消息面 mid） |
 | 評分 | `scoring.py`：維度 1 散戶銀彈 40 分（零股 10／折溢價 8／融資 6／維持率 5／集保 5／**MoneyDJ 散戶淨差 6**）、維度 2 技術面 25 分（**強化均線乖離 14**／RSI 5／KD 3／量能 3）、維度 3 法人籌碼 15 分（外資 0050 6／外資全市場 3／投信 3／期貨空單 3）、維度 4 恐懼貪婪與國安消息 20 分（**CNN 恐懼貪婪 8**／國安基金 7／消息面 5）；燈號 80+ 🟢／65+ 🟡／45+ ⚪／25+ 🟠／否則 🔴 |
 | 產出 | `outputs/YYYY-MM-DD_0X-<session>.{md,json,html}`；CSV upsert（固定 30 欄見 §5）；`data/0050_sentiment.json`；`data/0050_chart.json`（5 合 1 圖表均疊加白色 0050 股價）；`pages/0050_latest_embed.html`＋`pages/0050_latest.json` |
@@ -187,14 +187,14 @@ bias_240ma,rsi_14,nsf_status
 
 ### 抓不到／會延遲的欄位（皆以 ⚠️ 標註，改以替代指標交叉推估，絕不編造）
 
-- **0050 淨值／折溢價**：Yahoo 台灣報價頁無法抓取；現以鉅亨網淨值頁（內嵌 JSON，約落後 1 日）＋worker 提供的 Goodinfo 淨值（`extras`）為準；2026-12-11 收盤 extras 為 NAV 86.06／溢價 +0.10%。
+- **0050 淨值／折溢價**：Yahoo 台灣報價頁無法抓取；統一用 Goodinfo 當日淨值：worker 以 `extras` 帶入為主、程式自抓 Goodinfo 為備援，抓不到以中性計分；鉅亨網落後一日淨值已停用（2026-12-16 同日與 Goodinfo 差 6 分）；2026-12-11 收盤 extras 為 NAV 86.06／溢價 +0.10%。
 - **大盤融資維持率**：FunSTX 籌碼表約落後 1 日；2026-12-11 19:50 仍只有 12-10 的 161.31%。
 - **當日融資餘額變化**：證交所約 19:00 後才公布，15:30 收盤報告只能用前一日（12-10：大盤 +42.03 億元；0050 +3.74%）。
 - **盤中大戶／散戶精確張數**：券商 App 內部資料，無公開來源；改以零股量／折溢價／小台散戶多空比／融資餘額交叉推估。
 - **八大官股當日流向**：T+1 才有，收盤報告用前一交易日。
 - **小台／微台散戶多空比**：期交所 T+1 公布；收盤報告用前一日（12-10：小台 -11.16%、微台 +34.71%，微台受法人空單扭曲、勿直接解讀）。
 - **集保週資料**：每週更新，無上週對照時給中性分；2026-12-11 首次以 HiStock 抓到 1–5 張散戶比率 57.64%／千張大戶 22.44%。
-- **BFI82U／鉅亨 NAV／FunSTX 是「最新值」端點**：跑過去日期時仍回傳最新資料，只有價格／技術面會回到指定日期（見下）。
+- **BFI82U／Goodinfo NAV／FunSTX 是「最新值」端點**：跑過去日期時仍回傳最新資料，只有價格／技術面會回到指定日期（見下）。
 
 ### 已知問題（誠實紀錄）
 
@@ -206,7 +206,7 @@ bias_240ma,rsi_14,nsf_status
   - `publish_pages.py` 洩漏 `0050_latest_embed.html` 到根目錄與 `publish_0050.py` 未清空 `publish_stage/` 問題。
 - **程式版評分 44/100 vs 手動版 42/100（2026-12-11 收盤，同 🟠 區間）**：
   CSV 保留手動 42；程式重跑出 44（MA 與期貨子分 band 閾值差異，屬預期差異）。
-- **build_context 日期過濾與 RWD BFI82U**：已修復並接上支援歷史日期之 TWSE RWD BFI82U 端點；但鉅亨 NAV／HiStock 集保仍為最新值端點，跑過去日期若偵測日期晚於目標日會自動轉為中性分以防時間穿越。
+- **build_context 日期過濾與 RWD BFI82U**：已修復並接上支援歷史日期之 TWSE RWD BFI82U 端點；但 Goodinfo NAV／HiStock 集保仍為最新值端點，跑過去日期若偵測日期晚於目標日會自動轉為中性分以防時間穿越。
 - **yfinance 不可用於 0050 日線**（2026-12-11 實測 "possibly delisted"）；0050 日線一律走 TWSE STOCK_DAY。
 
 ### TODO
