@@ -166,7 +166,7 @@ def upsert_history_rows(path, new_rows):
 # ---------------------------------------------------------------------------
 def ctx_to_csv_row(ctx, session, gen_time):
     """把 ctx 轉成 data/0050_history.csv 的一列。
-    抓不到的欄位留空（絕不編造）；散戶買賣超張數無公開來源，固定留空。
+    抓不到的欄位留空（絕不編造）；若 Fugle 盤中逐筆有統計大戶/散戶買賣超，則一併記錄。
     session 為 CLI 值（pre/intra/close），須映射為 CSV 時段
     （premarket/intraday/postmarket）。"""
     # CLI session -> CSV session
@@ -175,6 +175,7 @@ def ctx_to_csv_row(ctx, session, gen_time):
     t = ctx["tech"]
     raw = ctx.get("raw") or {}
     t86 = raw.get("t86") or {}
+    fugle = raw.get("fugle") or {}
     tdcc = raw.get("tdcc") or {}
     taiex = ctx.get("taiex") or {}
     stage = ctx["stage"]
@@ -185,17 +186,22 @@ def ctx_to_csv_row(ctx, session, gen_time):
     price = t["last_close"]
     prev = t["prev_close"]
     chg = (price / prev - 1) * 100 if prev else None
-    # 大戶／外資買賣超：T86 股數 → 張（四捨五入）
+    # 大戶／外資買賣超：盤後優先用 T86 股數→張；盤中無 T86 時改用 Fugle 大戶買賣力（張）
     whale_lots = None
     if t86.get("ok"):
         tot = t86.get("total_net_shares")
         whale_lots = int(round(tot / 1000)) if tot is not None else None
+    elif session == "intra" and fugle.get("ok"):
+        whale_lots = fugle.get("whale_net_lots")
+    retail_lots = fugle.get("retail_net_lots") if fugle.get("ok") else None
     foreign_lots = None
     if t86.get("ok"):
         f = t86.get("foreign_net_shares")
         foreign_lots = int(round(f / 1000)) if f is not None else None
-    # 零股：優先盤中零股（extras），否則 TWT53U 盤後零股
+    # 零股：優先盤中零股（extras / Fugle），否則 TWT53U 盤後零股
     odd_shares = raw.get("odd_intraday_shares")
+    if odd_shares is None and session == "intra" and fugle.get("ok"):
+        odd_shares = fugle.get("oddlot_shares")
     if odd_shares is None and (raw.get("odd") or {}).get("ok"):
         odd_shares = raw["odd"].get("shares")
     # 小台散戶多空比：extras 須給數字（mtx_retail_ratio）；字串版不解析
@@ -218,7 +224,7 @@ def ctx_to_csv_row(ctx, session, gen_time):
         "retail_cash_status": cash,
         "buy_signal": band(ctx["score_total"])[1],
         "whale_net_lots": whale_lots if whale_lots is not None else "",
-        "retail_net_lots": "",
+        "retail_net_lots": retail_lots if retail_lots is not None else "",
         "odd_lot_shares": odd_shares if odd_shares is not None else "",
         "premium_discount_pct": (round(raw["premium"], 2)
                                  if raw.get("premium") is not None else ""),

@@ -35,8 +35,8 @@ import os
 import sys
 
 from tw0050.fetch_data import (
-    fetch_bfi82u, fetch_cnyes_nav, fetch_fear_greed, fetch_funstx_chips,
-    fetch_histock_equity, fetch_margin, fetch_margin_stock,
+    fetch_bfi82u, fetch_cnyes_nav, fetch_fear_greed, fetch_fugle_intraday_flow,
+    fetch_funstx_chips, fetch_histock_equity, fetch_margin, fetch_margin_stock,
     fetch_mis_realtime, fetch_moneydj_retail, fetch_odd_lot,
     fetch_odd_lot_history, fetch_stock_day_months, fetch_t86, fetch_taiex,
     fetch_us_markets, fmt_int, fmt_money_yi, is_trading_day,
@@ -165,6 +165,18 @@ def build_context(session, date, extras, gen_time):
             if v.get(fld) is not None:
                 v[fld] = round(adjust_split(d, v[fld]), 2)
 
+    # ---- Fugle 盤中／當日逐筆大戶與散戶買賣力（僅於非歷史重跑之盤中／收盤呼叫）----
+    fugle = {"ok": False}
+    if session in ("intra", "close") and not is_historical_rerun:
+        fugle_cand = fetch_fugle_intraday_flow("0050")
+        if fugle_cand.get("ok"):
+            if fugle_cand.get("date") == date.isoformat():
+                fugle = fugle_cand
+            else:
+                warnings.append(f"Fugle 盤中逐筆：資料日期 {fugle_cand.get('date')} 與目標日 {date.isoformat()} 不符，已忽略。")
+        elif fugle_cand.get("note") and session == "intra":
+            warnings.append(f"Fugle 盤中逐筆：{fugle_cand.get('note')}")
+
     mis_used = False
     if session == "intra" and date not in daily and not is_historical_rerun:
         mis = fetch_mis_realtime()
@@ -175,6 +187,16 @@ def build_context(session, date, extras, gen_time):
                 "low": mis.get("low") or mis["price"],
                 "close": mis["price"],
                 "volume": (mis.get("volume") or 0) * 1000,
+                "value": None, "txn": None,
+            }
+            mis_used = True
+        elif fugle.get("ok") and fugle.get("price"):
+            daily[date] = {
+                "open": fugle.get("open") or fugle["price"],
+                "high": fugle.get("high") or fugle["price"],
+                "low": fugle.get("low") or fugle["price"],
+                "close": fugle["price"],
+                "volume": (fugle.get("volume_lots") or 0) * 1000,
                 "value": None, "txn": None,
             }
             mis_used = True
@@ -282,10 +304,16 @@ def build_context(session, date, extras, gen_time):
     odd_hist = fetch_odd_lot_history(date, 6)
     odd_ratio = None
     odd_source_note = ""
+    odd_intraday_shares = extras.get("odd_intraday_shares")
+    odd_intraday_source = extras.get("odd_intraday_source", "排程代理查詢")
+    if odd_intraday_shares is None and session == "intra" and fugle.get("ok") and fugle.get("oddlot_shares") is not None:
+        odd_intraday_shares = fugle["oddlot_shares"]
+        odd_intraday_source = "Fugle 盤中即時零股"
+
     if extras.get("odd_intraday_ratio") is not None:
         odd_ratio = extras["odd_intraday_ratio"]
-        odd_source_note = (f"盤中零股 {fmt_int(extras.get('odd_intraday_shares'))} 股"
-                           f"（{extras.get('odd_intraday_source', '排程代理查詢')}）")
+        odd_source_note = (f"盤中零股 {fmt_int(odd_intraday_shares)} 股"
+                           f"（{odd_intraday_source}）")
     elif odd.get("ok") and len(odd_hist) >= 3:
         prior = sorted(v for k, v in odd_hist.items() if k < date)
         if prior:
@@ -297,9 +325,11 @@ def build_context(session, date, extras, gen_time):
         if not odd.get("ok"):
             warnings.append(f"零股成交量：{odd.get('note')}")
         # MIS 即時零股量（盤中）作為替代
-        if session == "intra":
+        if session == "intra" and odd_intraday_shares is None:
             mis = fetch_mis_realtime()
             if mis.get("ok") and mis.get("odd_lot_shares"):
+                odd_intraday_shares = mis["odd_lot_shares"]
+                odd_intraday_source = "TWSE MIS 即時零股"
                 warnings.append(f"零股成交量：改以 MIS 即時零股量 "
                                 f"{fmt_int(mis['odd_lot_shares'])} 股輔助判讀（盤中累計）。")
 
@@ -391,6 +421,7 @@ def build_context(session, date, extras, gen_time):
     s2, det2 = score_technicals(tech)
     s3, det3 = score_institutional({
         "f0050_shares": t86.get("foreign_net_shares") if t86.get("ok") else None,
+        "intraday_whale_lots": fugle.get("whale_net_lots") if (session == "intra" and fugle.get("ok")) else None,
         "f_mkt_yi": (bfi["foreign"] / 1e8) if bfi.get("ok") and bfi.get("foreign") is not None else None,
         "trust_mkt_yi": (bfi["trust"] / 1e8) if bfi.get("ok") and bfi.get("trust") is not None else None,
         "fut_chg": fut_chg})
@@ -424,19 +455,16 @@ def build_context(session, date, extras, gen_time):
                 f"為 20 日均量 {_f(tech.get('vol_ratio'))} 倍；"
                 + ("散戶越跌越買，買力未見枯竭。" if stage == 1 else
                    "散戶買力轉弱。" if stage == 2 else "散戶買力明顯枯竭。"))
-    if extras.get("odd_intraday_shares") is not None:
+    if odd_intraday_shares is not None:
         sec1.append(f"**零股與折溢價熱度**：今日盤中零股成交 "
-                    f"{fmt_int(extras['odd_intraday_shares'])} 股"
+                    f"{fmt_int(odd_intraday_shares)} 股"
                     + (f"，為前一日 {odd_ratio:.1f} 倍" if odd_ratio else "")
                     + (f"；折溢價 {premium:+.2f}%（淨值 {nav:.2f} 元，{nav_source}）"
                        if premium is not None and nav is not None
                        else "；⚠️ 折溢價未取得。")
-                    + f"（{extras.get('odd_intraday_source', '排程代理查詢')}）。"
-                    f"盤後零股另計 {fmt_int(odd['shares'])} 股（TWSE TWT53U）。"
-                    if odd.get("ok") else
-                    f"**零股與折溢價熱度**：今日盤中零股成交 "
-                    f"{fmt_int(extras['odd_intraday_shares'])} 股"
-                    + (f"，為前一日 {odd_ratio:.1f} 倍" if odd_ratio else "") + "。")
+                    + f"（{odd_intraday_source}）。"
+                    + (f"盤後零股另計 {fmt_int(odd['shares'])} 股（TWSE TWT53U）。"
+                       if odd.get("ok") else ""))
     elif odd.get("ok"):
         sec1.append(f"**零股與折溢價熱度**：今日盤後零股成交 {fmt_int(odd['shares'])} 股"
                     f"（{fmt_int(odd['txns'])} 筆）"
@@ -493,8 +521,25 @@ def build_context(session, date, extras, gen_time):
         )
     else:
         sec1.append("**MoneyDJ 大盤散戶指標**：⚠️ 未取得或目標日不在近期 90 日視窗內。")
+    if fugle.get("ok"):
+        r_avg = f"{fugle['retail_avg_price']:.2f} 元" if fugle.get("retail_avg_price") else "—"
+        o_txt = f"全盤外盤比 {fugle['outer_ratio_pct']:.1f}%（外 {fugle['outer_lots']:,}／內 {fugle['inner_lots']:,} 張）" if fugle.get("outer_ratio_pct") is not None else ""
+        b_txt = f"，五檔委買/委賣 {fugle['bid5_lots']:,}/{fugle['ask5_lots']:,} 張" if fugle.get("bid5_lots") is not None else ""
+        sec1.append(
+            f"**盤中散戶買賣力與內外盤（Fugle 逐筆 ≤{fugle['retail_max_lots_threshold']} 張）**："
+            f"散戶外盤買 {fugle['retail_buy_lots']:,} 張 vs 內盤賣 {fugle['retail_sell_lots']:,} 張，"
+            f"淨買賣超 **{fugle['retail_net_lots']:+,} 張**（散戶均價 {r_avg}，佔總成交量 {fugle['retail_share_pct']}%）；"
+            f"{o_txt}{b_txt}。"
+        )
 
     sec2 = []
+    if fugle.get("ok"):
+        w_avg = f"{fugle['whale_avg_price']:.2f} 元" if fugle.get("whale_avg_price") else "—"
+        sec2.append(
+            f"**大戶累積買賣力（Fugle 逐筆 ≥{fugle['whale_lots_threshold']} 張，共 {fugle['valid_ticks']:,} 筆）**："
+            f"大戶主動外盤買 {fugle['whale_buy_lots']:,} 張 vs 內盤賣 {fugle['whale_sell_lots']:,} 張，"
+            f"累積淨買賣超 **{fugle['whale_net_lots']:+,} 張**（大戶成交均價 {w_avg}，佔總成交量 {fugle['whale_share_pct']}%）。"
+        )
     if t86.get("ok"):
         sec2.append(f"**0050 三大法人**：外資單日賣超 {abs(t86['foreign_net_shares']):,.0f} 股、"
                     f"投信{'+' if t86['trust_net_shares'] >= 0 else ''}"
@@ -625,6 +670,7 @@ def build_context(session, date, extras, gen_time):
         f"美股：yfinance（{us_items.get('S&P500', {}).get('date', '未取得')}）",
         f"CNN 恐懼貪婪指數：{fg_raw.get('source', 'CNN Fear & Greed')}（{fg_date or '未取得'}）",
         f"MoneyDJ 散戶指標：{mdj_raw.get('source', 'MoneyDJ ZBM')}（{mdj_date or '未取得'}）",
+        f"盤中逐筆大戶／散戶買賣力：{fugle.get('source')}（{fugle.get('date')}，{fugle.get('valid_ticks'):,} 筆）" if fugle.get("ok") else f"盤中逐筆大戶／散戶買賣力：{fugle.get('note', '未啟用')}",
         "國安基金／消息面：browser.search 新聞（由排程代理於執行時查詢，見 --extras）",
     ]
 
@@ -651,12 +697,13 @@ def build_context(session, date, extras, gen_time):
         "raw": {"t86": t86, "bfi": bfi, "fun_row": fun_row, "margin": margin,
                 "margin_stock": margin_stock, "margin_chg_yi": margin_chg_yi,
                 "maint_rate": maint_rate, "odd": odd,
-                "odd_intraday_shares": extras.get("odd_intraday_shares"),
+                "odd_intraday_shares": odd_intraday_shares,
                 "premium": premium, "nav": nav, "tdcc": tdcc, "nsf": nsf,
                 "mtx_retail_ratio": extras.get("mtx_retail_ratio"),
                 "gov_bank_net_bn": extras.get("gov_bank_net_bn"),
                 "fg_raw": fg_raw, "mdj_raw": mdj_raw,
                 "fg_score": fg_score, "mdj_rec": mdj_rec,
+                "fugle": fugle,
                 "extras": extras},
     }
     return ctx, ""

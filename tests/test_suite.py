@@ -136,6 +136,45 @@ class TestTw0050ScoringAndHistory(unittest.TestCase):
             self.assertEqual(n1, 1)
             self.assertEqual(n2, 1)
 
+    def test_fugle_tick_flow_and_intraday_scoring(self):
+        ticks = [
+            {"serial": 99999999, "price": 87.5, "size": 500, "bid": 87.45, "ask": 87.5},  # trial ignored
+            {"serial": 1, "price": 87.5, "size": 120, "bid": 87.45, "ask": 87.5},         # whale outer buy +120
+            {"serial": 2, "price": 87.45, "size": 20, "bid": 87.45, "ask": 87.5},         # whale inner sell -20
+            {"serial": 3, "price": 87.4, "size": 3, "bid": 87.4, "ask": 87.45},            # retail inner sell -3
+            {"serial": 4, "price": 87.45, "size": 2, "bid": 87.4, "ask": 87.45},           # retail outer buy +2
+        ]
+        quote = {
+            "total": {"tradeVolumeAtAsk": 122, "tradeVolumeAtBid": 23},
+            "bids": [{"price": 87.4, "size": 100}, {"price": 87.35, "size": 50}],
+            "asks": [{"price": 87.45, "size": 80}],
+        }
+        flow = fetch_data.compute_fugle_tick_flow(ticks, quote=quote, oddlot_shares=123456)
+        self.assertTrue(flow["ok"])
+        self.assertEqual(flow["whale_net_lots"], 100)
+        self.assertEqual(flow["retail_net_lots"], -1)
+        self.assertEqual(flow["bid5_lots"], 150)
+        self.assertEqual(flow["ask5_lots"], 80)
+        self.assertEqual(flow["oddlot_shares"], 123456)
+        self.assertAlmostEqual(flow["outer_ratio_pct"], round(122 / 145 * 100, 1))
+
+        s3, det3 = scoring.score_institutional({"intraday_whale_lots": 21_500})
+        self.assertIn("盤中大戶買賣力", det3[0])
+        self.assertEqual(s3, 6 + 2 + 2 + 2)
+
+        row = update_history.ctx_to_csv_row({
+            "date": dt.date(2026, 12, 14),
+            "tech": {"last_close": 87.4, "prev_close": 86.15},
+            "taiex": {"close": 37179.04},
+            "score_total": 60, "stage": 2,
+            "scores_detail": {"s1": 18, "s2": 18, "s3": 12, "s4": 12},
+            "raw": {"t86": {"ok": False}, "fugle": flow, "tdcc": {"ok": False}, "nsf": "none"},
+        }, "intra", "2026-12-14 12:00")
+        self.assertEqual(row["record_id"], "2026-12-14_intraday")
+        self.assertEqual(row["whale_net_lots"], 100)
+        self.assertEqual(row["retail_net_lots"], -1)
+        self.assertEqual(row["odd_lot_shares"], 123456)
+
 
 class TestHtmlAndChartArtifacts(unittest.TestCase):
     def test_shared_chart_json_and_compact_html(self):

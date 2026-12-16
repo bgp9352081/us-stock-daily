@@ -674,4 +674,191 @@ def fetch_fear_greed():
     }
 
 
+def _load_dotenv():
+    """從專案根目錄 .env 載入未設定之環境變數（不覆蓋已存在環境變數，零外部依賴）。"""
+    env_path = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), ".env")
+    if not os.path.exists(env_path):
+        return
+    try:
+        with open(env_path, encoding="utf-8") as f:
+            for line in f:
+                s = line.strip()
+                if not s or s.startswith("#") or "=" not in s:
+                    continue
+                k, v = s.split("=", 1)
+                k = k.strip()
+                v = v.strip().strip('"').strip("'")
+                if k:
+                    os.environ.setdefault(k, v)
+    except OSError:
+        pass
+
+
+def compute_fugle_tick_flow(ticks, quote=None, oddlot_shares=None,
+                            whale_lots: int = 10, retail_max_lots: int = 5):
+    """純函式：將 Fugle 逐筆成交（ticks）與即時報價（quote）統計為大戶／散戶買賣力。
+    分級口徑（與永豐金大戶投 0050 實測校正一致）：
+      - 外盤（主動買）：成交價 >= 賣一價 ask
+      - 內盤（主動賣）：成交價 <= 買一價 bid
+      - 大戶單：單筆 >= whale_lots 張（預設 10 張，約 87 萬～100 萬元以上）
+      - 散戶單：單筆 <= retail_max_lots 張（預設 5 張）
+    """
+    wb = ws = rb = rs = 0
+    w_val = r_val = 0.0
+    w_tot = r_tot = all_lots = 0
+    valid_ticks = 0
+
+    for t in (ticks or []):
+        if t.get("serial") == 99999999:
+            continue
+        p = num(t.get("price"))
+        sz = t.get("size")
+        b = num(t.get("bid"))
+        a = num(t.get("ask"))
+        if p is None or sz is None or b is None or a is None or b <= 0 or a <= 0:
+            continue
+        lots = int(sz)
+        if lots <= 0:
+            continue
+        all_lots += lots
+        valid_ticks += 1
+        side = 1 if p >= a else (-1 if p <= b else 0)
+        if side == 0:
+            continue
+        if lots >= whale_lots:
+            if side > 0:
+                wb += lots
+            else:
+                ws += lots
+            w_val += p * lots
+            w_tot += lots
+        elif lots <= retail_max_lots:
+            if side > 0:
+                rb += lots
+            else:
+                rs += lots
+            r_val += p * lots
+            r_tot += lots
+
+    tot = (quote or {}).get("total") or {}
+    outer_lots = int(tot.get("tradeVolumeAtAsk") or 0) if tot else None
+    inner_lots = int(tot.get("tradeVolumeAtBid") or 0) if tot else None
+    outer_ratio = (
+        round(outer_lots / (outer_lots + inner_lots) * 100.0, 1)
+        if outer_lots is not None and inner_lots is not None and (outer_lots + inner_lots) > 0
+        else None
+    )
+    bids = (quote or {}).get("bids") or []
+    asks = (quote or {}).get("asks") or []
+    bid5_lots = sum(int(x.get("size") or 0) for x in bids[:5]) if bids else None
+    ask5_lots = sum(int(x.get("size") or 0) for x in asks[:5]) if asks else None
+
+    return {
+        "ok": True,
+        "valid_ticks": valid_ticks,
+        "all_tick_lots": all_lots,
+        "whale_lots_threshold": whale_lots,
+        "retail_max_lots_threshold": retail_max_lots,
+        "whale_buy_lots": wb,
+        "whale_sell_lots": ws,
+        "whale_net_lots": wb - ws,
+        "whale_avg_price": round(w_val / w_tot, 2) if w_tot > 0 else None,
+        "whale_share_pct": round(w_tot / all_lots * 100.0, 1) if all_lots > 0 else None,
+        "retail_buy_lots": rb,
+        "retail_sell_lots": rs,
+        "retail_net_lots": rb - rs,
+        "retail_avg_price": round(r_val / r_tot, 2) if r_tot > 0 else None,
+        "retail_share_pct": round(r_tot / all_lots * 100.0, 1) if all_lots > 0 else None,
+        "outer_lots": outer_lots,
+        "inner_lots": inner_lots,
+        "outer_ratio_pct": outer_ratio,
+        "bid5_lots": bid5_lots,
+        "ask5_lots": ask5_lots,
+        "oddlot_shares": oddlot_shares,
+    }
+
+
+def _fugle_get_json(url: str, api_key: str, timeout: int = 20):
+    req = urllib.request.Request(
+        url,
+        headers={"X-API-KEY": api_key, "User-Agent": UA["User-Agent"]},
+    )
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        rem = num(resp.headers.get("X-RateLimit-Remaining"))
+        rst = num(resp.headers.get("X-RateLimit-Reset"))
+        data = json.loads(resp.read().decode("utf-8"))
+        return data, rem, rst
+
+
+def fetch_fugle_intraday_flow(symbol: str = "0050", whale_lots: int = 10, retail_max_lots: int = 5):
+    """Fugle MarketData 盤中逐筆大戶／散戶買賣力＋即時零股＋五檔委託（需 FUGLE_API_KEY）。"""
+    _load_dotenv()
+    api_key = os.environ.get("FUGLE_API_KEY", "").strip()
+    if not api_key:
+        return {"ok": False, "note": "未設定 FUGLE_API_KEY（可至 developer.fugle.tw 免費申請）"}
+
+    base = f"https://api.fugle.tw/marketdata/v1.0/stock/intraday"
+    try:
+        quote, _, _ = _fugle_get_json(f"{base}/quote/{symbol}", api_key)
+    except Exception as e:
+        return {"ok": False, "note": f"Fugle quote 抓取失敗：{e}"}
+
+    ticks = []
+    offset = 0
+    max_pages = 120  # 最多 60,000 筆（單頁上限 500 筆）
+    try:
+        for _ in range(max_pages):
+            d, rem, rst = _fugle_get_json(
+                f"{base}/trades/{symbol}?limit=500&offset={offset}", api_key
+            )
+            rows = d.get("data") or []
+            if not rows:
+                break
+            ticks.extend(rows)
+            if len(rows) < 500:
+                break
+            offset += 500
+            if rem is not None and rem <= 2 and rst:
+                wait_sec = max(1.0, float(rst) / 1000.0 - time.time() + 0.5)
+                time.sleep(min(wait_sec, 65.0))
+    except Exception as e:
+        if not ticks:
+            return {"ok": False, "note": f"Fugle trades 抓取失敗：{e}"}
+
+    oddlot_shares = None
+    try:
+        odd_d, _, _ = _fugle_get_json(
+            f"{base}/trades/{symbol}?type=oddlot&limit=5&offset=0", api_key
+        )
+        for item in odd_d.get("data") or []:
+            if item.get("serial") == 99999999:
+                continue
+            v = num(item.get("volume"))
+            if v is not None:
+                oddlot_shares = int(v)
+                break
+    except Exception:
+        pass
+
+    res = compute_fugle_tick_flow(
+        ticks, quote=quote, oddlot_shares=oddlot_shares,
+        whale_lots=whale_lots, retail_max_lots=retail_max_lots,
+    )
+    tot = quote.get("total") or {}
+    res.update({
+        "source": "Fugle MarketData 盤中逐筆",
+        "date": quote.get("date"),
+        "price": num(quote.get("lastPrice")) or num(quote.get("closePrice")),
+        "open": num(quote.get("openPrice")),
+        "high": num(quote.get("highPrice")),
+        "low": num(quote.get("lowPrice")),
+        "prev_close": num(quote.get("previousClose")),
+        "change_pct": num(quote.get("changePercent")),
+        "volume_lots": int(tot["tradeVolume"]) if tot.get("tradeVolume") is not None else None,
+        "last_updated": quote.get("lastUpdated"),
+    })
+    return res
+
+
+
 

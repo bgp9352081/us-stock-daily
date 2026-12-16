@@ -141,6 +141,14 @@ F0050_BANDS = [
     (20_000_000, "<", 5, "單日買超 {v:,.0f} 股，小幅買超"),
 ]
 F0050_DEFAULT = (6, "單日買超 {v:,.0f} 股，積極買進")
+WHALE_INTRADAY_BANDS = [
+    (-25_000, "<=", 1, "盤中大戶淨賣超 {a:,.0f} 張，大戶倒貨"),
+    (-8_000, "<", 2, "盤中大戶淨賣超 {a:,.0f} 張，賣壓偏重"),
+    (0, "<", 3, "盤中大戶淨賣超 {a:,.0f} 張，小幅偏賣"),
+    (8_000, "<", 4, "盤中大戶淨買超 {v:,.0f} 張，小幅買超"),
+    (20_000, "<", 5, "盤中大戶淨買超 {v:,.0f} 張，積極買進"),
+]
+WHALE_INTRADAY_DEFAULT = (6, "盤中大戶淨買超 {v:,.0f} 張，大戶強力掃貨")
 F_MKT_BANDS = [
     (-300, "<=", 0, "單日賣超 {a:.2f} 億元，系統性倒貨"),
     (-100, "<=", 1, "單日賣超 {a:.2f} 億元"),
@@ -342,17 +350,23 @@ def score_technicals(t):
 
 def score_institutional(inp):
     """維度 3：大戶與法人籌碼轉折（滿分 15）。inp keys：
-    f0050_shares（外資 0050 單日淨買賣超股數）、f_mkt_yi（外資全市場單日淨買賣超億元）、
-    trust_mkt_yi（投信全市場億元）、fut_chg（外資台指期淨空單單日變化口數，正=空單減少）。"""
+    f0050_shares（外資 0050 單日淨買賣超股數）、intraday_whale_lots（盤中大戶累積淨買賣張數，無 T86 時替代）、
+    f_mkt_yi（外資全市場單日淨買賣超億元）、trust_mkt_yi（投信全市場億元）、
+    fut_chg（外資台指期淨空單單日變化口數，正=空單減少）。"""
     det, total = [], 0
     f = inp.get("f0050_shares")
-    if f is None:
-        det.append("外資 0050：⚠️ 未取得，給中性 3/6")
-        total += NEUTRAL["f0050"]
-    else:
+    iw = inp.get("intraday_whale_lots")
+    if f is not None:
         pts, msg = _band_det("外資 0050", f, F0050_BANDS, F0050_DEFAULT, 6)
         det.append(msg)
         total += pts
+    elif iw is not None:
+        pts, msg = _band_det("盤中大戶買賣力", iw, WHALE_INTRADAY_BANDS, WHALE_INTRADAY_DEFAULT, 6)
+        det.append(msg)
+        total += pts
+    else:
+        det.append("外資 0050：⚠️ 未取得，給中性 3/6")
+        total += NEUTRAL["f0050"]
     fm = inp.get("f_mkt_yi")
     if fm is None:
         det.append("外資全市場：⚠️ 未取得，給中性 2/3")

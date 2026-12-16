@@ -27,7 +27,7 @@
 | :--- | :--- | :--- | :--- |
 | **美股日報** | 週二～週六 **05:30** | 抓 40 檔美股＋加密貨幣收盤價與基本面，更新 `daily_report_*.html` 與首頁 `index.html` | `daily_us_stock_report.py` → `publish_pages.py --push` |
 | **0050 盤前** | 週一～週五 **08:15** | 搜集前晚新聞／國安基金／台指期夜盤寫入 `extras`，產出 `01-premarket` 並推送 | `run_0050.py --session premarket` → `publish_0050.py --push` |
-| **0050 盤中** | 週一～週五 **11:30** | 查詢盤中零股排行／Goodinfo 即時淨值折溢價寫入 `extras`，產出 `02-intraday`（自動吃 TWSE MIS 即時價）並推送 | `run_0050.py --session intraday` → `publish_0050.py --push` |
+| **0050 盤中** | 週一～週五 **11:30** | 查詢盤中零股排行／Goodinfo 即時淨值折溢價寫入 `extras`，產出 `02-intraday`（若有設定 `FUGLE_API_KEY` 自動統計盤中逐筆大戶／散戶買賣力與即時零股，否則用 TWSE MIS 即時價）並推送 | `run_0050.py --session intraday` → `publish_0050.py --push` |
 | **0050 收盤** | 週一～週五 **15:30** | 彙整當日籌碼、融資、CNN 恐懼貪婪、MoneyDJ 散戶指標與新聞寫入 `extras`，產出 `03-postmarket`、更新 `0050_history.csv`＋`0050_sentiment.json`＋`0050_chart.json`＋首頁並推送 | `run_0050.py --session postmarket` → `publish_0050.py --push` |
 
 > **休市日規則**：`run_0050.py` 會自動檢查週末與 `fetch_data.py` 休市日表，若非交易日會印出 `跳過：...` 並以 exit code `0` 結束，**此時請勿執行 `publish_0050.py --push`**。
@@ -123,6 +123,7 @@ export FINLAB_API_TOKEN="你的_FinLab_VIP_Token"
 4. **首頁結構與圖表**：`index.html` 為簡潔的三欄 Top-Down 入口頁（0050、每日美股盤後分析報告、雙市場 20 年投資策略回測實驗報告），點進各卡片後才會展開完整圖表（0050 共 5 張同步縮放圖表均疊加白色 0050 股價）與明細。
 5. **回測重跑頻率**：`backtest.py` / `backtest_20y.py` / `src/tw0050/backtest_0050_20y.py` 不需每天重跑，僅在調整選股與低點評分權重或每季更新時再重新執行即可。
 6. **依賴檢查**：CNN Fear & Greed API 須搭配 `curl_cffi` 模擬 Chrome TLS 指紋，請確保虛擬環境已安裝 `requirements.txt`（含 `curl_cffi`）。
+7. **盤中逐筆大戶／散戶買賣力（`FUGLE_API_KEY`）**：若要於 `11:30` 盤中自動統計逐筆大戶（≥10 張）／散戶（≤5 張）買賣超、全盤外盤比與即時零股，請於執行環境或本機 `.env` 設定 `FUGLE_API_KEY`（**嚴禁將真實 Key 寫入任何追蹤檔案或 Git commit**）。
 
 ---
 

@@ -63,7 +63,7 @@
 
 | 步驟 | 內容 |
 | --- | --- |
-| 抓取 | TWSE STOCK_DAY（0050 日線，13 個月算 240MA）、T86（0050 三大法人）、BFI82U（全市場三大法人，舊式端點／RWD）、MI_MARGN（大盤融資融券，當日約 19:00 後公布）、TWT53U（盤後零股）、FunSTX 籌碼表（維持率＋外資台指期淨空單）、HiStock 集保股權分散表（週）、鉅亨網淨值／折溢價、**CNN Fear & Greed Index**（`curl_cffi` chrome TLS）、**MoneyDJ ZBM 大盤散戶指標**（買進／賣出／淨差＋近90日）、TWSE MIS 即時價（盤中）、yfinance（美股／^TWII，**0050 日線不用 yfinance**） |
+| 抓取 | TWSE STOCK_DAY（0050 日線，13 個月算 240MA）、T86（0050 三大法人）、BFI82U（全市場三大法人，舊式端點／RWD）、MI_MARGN（大盤融資融券，當日約 19:00 後公布）、TWT53U（盤後零股）、FunSTX 籌碼表（維持率＋外資台指期淨空單）、HiStock 集保股權分散表（週）、鉅亨網淨值／折溢價、**Fugle MarketData 盤中逐筆**（`FUGLE_API_KEY` 選填，統計盤中大戶 ≥10 張／散戶 ≤5 張買賣力、外盤比、五檔失衡與即時零股）、**CNN Fear & Greed Index**（`curl_cffi` chrome TLS）、**MoneyDJ ZBM 大盤散戶指標**（買進／賣出／淨差＋近90日）、TWSE MIS 即時價（盤中）、yfinance（美股／^TWII，**0050 日線不用 yfinance**） |
 | 補充 | worker（排程）先以 browser.search 抓新聞／國安基金／淨值，寫入 `state/extras_YYYY-MM-DD_<session>.json`，再以 `--extras` 傳入；無 extras 時用預設值（國安基金 none、消息面 mid） |
 | 評分 | `scoring.py`：維度 1 散戶銀彈 40 分（零股 10／折溢價 8／融資 6／維持率 5／集保 5／**MoneyDJ 散戶淨差 6**）、維度 2 技術面 25 分（**強化均線乖離 14**／RSI 5／KD 3／量能 3）、維度 3 法人籌碼 15 分（外資 0050 6／外資全市場 3／投信 3／期貨空單 3）、維度 4 恐懼貪婪與國安消息 20 分（**CNN 恐懼貪婪 8**／國安基金 7／消息面 5）；燈號 80+ 🟢／65+ 🟡／45+ ⚪／25+ 🟠／否則 🔴 |
 | 產出 | `outputs/YYYY-MM-DD_0X-<session>.{md,json,html}`；CSV upsert（固定 30 欄見 §5）；`data/0050_sentiment.json`；`data/0050_chart.json`（5 合 1 圖表均疊加白色 0050 股價）；`pages/0050_latest_embed.html`＋`pages/0050_latest.json` |
@@ -116,7 +116,7 @@ python src/us_stock/backtest_20y.py
 
 路徑一律以 repo 根目錄推導（`Path(__file__).resolve().parents[2]`）；
 可用環境變數覆寫：`GITHUB_CLI`（預設 `which github`，找不到時 `/opt/hatch/bin/github`）、
-`TW0050_PAGES_DIR`、`TW0050_SYNC_RECORD`。目前無需任何 API Key。
+`TW0050_PAGES_DIR`、`TW0050_SYNC_RECORD`、`FUGLE_API_KEY`（選填，寫於未追蹤之 `.env`，啟用盤中逐筆大戶／散戶買賣力與盤中即時零股；若未設定則自動退回 TWSE MIS＋中性計分）。
 
 ## 4. 排程設定說明
 
