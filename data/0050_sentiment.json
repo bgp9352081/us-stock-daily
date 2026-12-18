@@ -1013,12 +1013,12 @@
       "rating": "extreme fear"
     },
     "2026-12-16": {
-      "score": 22.57,
-      "rating": "extreme fear"
+      "score": 28.2,
+      "rating": "fear"
     },
     "2026-12-17": {
-      "score": 22.57,
-      "rating": "extreme fear"
+      "score": 32.03,
+      "rating": "fear"
     }
   },
   "moneydj_retail": {
@@ -1047,8 +1047,8 @@
       "taiex": 44396.7
     },
     "2026-08-07": {
-      "buy_pct": 3.96,
-      "sell_pct": 3.41,
+      "buy_pct": 0.96,
+      "sell_pct": 0.41,
       "net_pct": 0.55,
       "taiex": 44225.91
     },
@@ -1579,7 +1579,13 @@
       "sell_pct": 2.65,
       "net_pct": 0.52,
       "taiex": 36866.52
+    },
+    "2026-12-17": {
+      "buy_pct": 3.38,
+      "sell_pct": 3.17,
+      "net_pct": 0.21,
+      "taiex": 38267.23
     }
   },
-  "updated_at": "2026-12-17T15:28:23+08:00"
+  "updated_at": "2026-12-18T09:13:33+08:00"
 }
