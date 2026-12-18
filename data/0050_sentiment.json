@@ -1015,6 +1015,10 @@
     "2026-12-16": {
       "score": 22.57,
       "rating": "extreme fear"
+    },
+    "2026-12-17": {
+      "score": 22.57,
+      "rating": "extreme fear"
     }
   },
   "moneydj_retail": {
@@ -1577,5 +1581,5 @@
       "taiex": 36866.52
     }
   },
-  "updated_at": "2026-12-17T11:31:52+08:00"
+  "updated_at": "2026-12-17T15:28:23+08:00"
 }
