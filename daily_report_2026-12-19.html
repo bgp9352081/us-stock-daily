@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>美股盤後分析報告（數據截至 2026-12-18 收盤）</title>
+<style>
+* { box-sizing: border-box; }
+:root { --bg: #f4f5f7; --card: #ffffff; --text: #1c1c1e; --muted: #6b7280;
+  --border: #e5e7eb; --accent: #2563eb; --green: #15803d; --red: #b91c1c; --amber: #92400e; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #0b1120; --card: #161f33; --text: #f1f5f9; --muted: #94a3b8;
+    --border: #26334d; --accent: #60a5fa; --green: #4ade80; --red: #f87171; --amber: #fcd34d; }
+}
+body { margin: 0; padding: 18px 14px 52px; background: var(--bg); color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", sans-serif; }
+.wrap { max-width: 1080px; margin: 0 auto; }
+.topnav { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
+  background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px; margin-bottom: 16px; font-size: 13.5px; }
+.topnav a { color: var(--accent); text-decoration: none; font-weight: 600; }
+.topnav a:hover { text-decoration: underline; }
+.topnav .links { display: flex; gap: 14px; flex-wrap: wrap; }
+h1 { font-size: 23px; margin: 0 0 4px; }
+.meta { color: var(--muted); font-size: 13px; margin-bottom: 14px; line-height: 1.7; }
+h2 { font-size: 17.5px; margin: 28px 0 10px; padding-bottom: 6px; border-bottom: 2px solid var(--border); }
+
+/* Top-Down 決策總覽卡 */
+.exec-panel { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 18px 20px; margin: 12px 0 16px; }
+.banner { border-radius: 12px; padding: 14px 16px; margin-bottom: 14px; line-height: 1.65; }
+.banner .st { font-size: 19px; font-weight: 800; margin-bottom: 4px; }
+.banner.warn { background: #fef3c7; color: #92400e; border: 1px solid #f59e0b; }
+.banner.caution { background: #ffedd5; color: #9a3412; border: 1px solid #fb923c; }
+.banner.ok { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+@media (prefers-color-scheme: dark) {
+  .banner.warn { background: #451a03; color: #fcd34d; }
+  .banner.caution { background: #431407; color: #fdba74; }
+  .banner.ok { background: #052e16; color: #86efac; }
+}
+.exec-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+.exec-kpi { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 10px 13px; }
+.exec-kpi .k { font-size: 12px; color: var(--muted); font-weight: 600; }
+.exec-kpi .v { font-size: 16px; font-weight: 800; margin-top: 3px; }
+
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+.card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; }
+.card .t { font-weight: 700; font-size: 15px; }
+.card .p { font-size: 20px; font-weight: 700; margin: 4px 0; }
+.card .s { font-size: 12px; color: var(--muted); line-height: 1.7; }
+.up, .pos { color: var(--green); } .down, .neg { color: var(--red); }
+.pick { background: var(--card); border: 1px solid var(--border); border-left: 5px solid #16a34a;
+  border-radius: 12px; padding: 14px 16px; margin: 10px 0; }
+.pick h3 { margin: 0 0 8px; font-size: 17px; }
+.tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.tag { background: rgba(37,99,235,0.1); color: var(--accent); border: 1px solid var(--accent);
+  border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 600; }
+.pick p { margin: 5px 0; font-size: 14px; line-height: 1.8; }
+.pick .lbl { font-weight: 700; }
+.toolbar { display: flex; gap: 8px; margin: 12px 0; flex-wrap: wrap; align-items: center; }
+.toolbar input { flex: 1; min-width: 200px; padding: 9px 12px; font-size: 14px;
+  border: 1px solid var(--border); border-radius: 9px; background: var(--card); color: var(--text); }
+.toolbar .gbtn { background: var(--card); color: var(--muted); border: 1px solid var(--border); border-radius: 999px;
+  padding: 6px 12px; font-size: 12.5px; font-weight: 700; cursor: pointer; }
+.toolbar .gbtn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+.toolbar .hint { font-size: 12px; color: var(--muted); }
+.tbl { overflow-x: auto; background: var(--card); border: 1px solid var(--border); border-radius: 12px; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th { background: #111827; color: #fff; padding: 8px; text-align: right; white-space: nowrap; cursor: pointer; }
+th:first-child, td:first-child { text-align: left; }
+table.scan th:first-child, table.scan td:first-child {
+  position: sticky; left: 0; z-index: 2; background: var(--card);
+  box-shadow: 2px 0 5px rgba(0, 0, 0, 0.08);
+}
+table.scan th:first-child { background: #111827; z-index: 3; }
+td { padding: 7px 8px; border-top: 1px solid var(--border); text-align: right; white-space: nowrap; }
+tr:nth-child(even) td { background: rgba(128,128,128,0.06); }
+tr.star-row td { background: #f0fdf4; }
+@media (prefers-color-scheme: dark) { tr.star-row td { background: #052e16; } }
+.badge { display: inline-block; min-width: 22px; text-align: center; padding: 2px 8px; border-radius: 999px; font-weight: 700; }
+.badge.star { background: #dcfce7; color: #166534; }
+.badge.hot { background: #fef3c7; color: #92400e; }
+.badge.bad { background: #fee2e2; color: #991b1b; }
+.badge.na { background: #e5e7eb; color: #374151; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.chip { background: var(--card); border: 1px solid #fecaca; color: #b91c1c; border-radius: 999px; padding: 5px 12px; font-size: 13px; }
+@media (prefers-color-scheme: dark) { .chip { border-color: #7f1d1d; color: #fca5a5; } }
+.note { color: var(--muted); font-size: 13px; line-height: 1.9; }
+ul { line-height: 1.9; font-size: 14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav class="topnav" aria-label="頁面導覽"><a href="index.html">← 回台美股總覽首頁</a><div class="links"><a href="backtest_20y_report.html">20 年回測報告</a></div></nav>
+<h1>🇺🇸 美股盤後量化分析報告（Top-Down 決策儀表板）</h1>
+<div class="meta">數據截至 2026-12-18 收盤｜產生日 2026-12-19（台北時間）｜標的 40 檔（A 池 9、B 池 23、C 池 5、D 池 3）｜還原除權息收盤價</div>
+<div class="exec-panel">
+<div class="banner warn"><div class="st">結論總覽：大盤「轉弱防禦」｜建議股票總水位 50%</div>VOO 跌破 200MA，大盤轉弱，股票總水位降至 50%，其餘資金停泊 SGOV。</div>
+<div class="exec-summary">
+<div class="exec-kpi"><div class="k">建議股票水位／防禦停泊</div><div class="v">50% 股票 / 50% SGOV</div></div>
+<div class="exec-kpi"><div class="k">今日 ★ 優先佈局（1 檔）</div><div class="v" style="color:var(--green)">AAPL</div></div>
+<div class="exec-kpi"><div class="k">▲ 強勢偏熱／▼ 避開警示</div><div class="v">▲ 1 檔 ／ <span style="color:var(--red)">▼ 29 檔</span></div></div>
+</div></div>
+<div class="cards"><div class="card"><div class="t">VOO</div><div class="p">670.7</div><div class="s">單日 <span class="pos">1.48%</span><br>距 200MA <span class="neg">-0.57%</span>（<span class="down">跌破 200MA</span>）<br>距 52 週高點 <span class="neg">-6.35%</span><br>1Y Sharpe 0.407</div></div><div class="card"><div class="t">QQQM</div><div class="p">279.05</div><div class="s">單日 <span class="pos">1.53%</span><br>距 200MA <span class="neg">-1.25%</span>（<span class="down">跌破 200MA</span>）<br>距 52 週高點 <span class="neg">-10.78%</span><br>1Y Sharpe 0.466</div></div><div class="card"><div class="t">SGOV</div><div class="p">100.29</div><div class="s">單日 <span class="neg">-0.29%</span><br>距 200MA <span class="pos">1.17%</span>（<span class="up">站上 200MA</span>）<br>距 52 週高點 <span class="neg">-0.29%</span><br>1Y Sharpe -2.598</div></div><div class="card"><div class="t">TLT</div><div class="p">80.34</div><div class="s">單日 <span class="neg">-0.3%</span><br>距 200MA <span class="neg">-1.81%</span>（<span class="down">跌破 200MA</span>）<br>距 52 週高點 <span class="neg">-8.05%</span><br>1Y Sharpe -0.798</div></div></div>
+<div class="note">大盤狀態判定規則：轉弱防禦＝VOO 跌破 200MA；多頭回檔＝VOO 站上 200MA 但 QQQM 跌破 200MA 或 VOO 距 52 週高點回撤逾 10%；多頭續強＝VOO 與 QQQM 皆站上 200MA 且 VOO 距高點回撤在 10% 以內。</div>
+<h2>★ 今日最推薦分批購入標的（結論明細）</h2>
+<div class="pick"><h3>★ AAPL — 收 337.76</h3><div class="tags"><span class="tag">Sharpe 0.828</span><span class="tag">RSI 45.4</span><span class="tag">Forward P/E 31.95</span><span class="tag">PEG 3.71</span></div><p><span class='lbl'>推薦理由：</span>站上 200MA＋Sharpe 佳＋短線拉回＋Forward P/E &lt; Trailing P/E｜1Y Sharpe 0.828，距 200MA 8.86%，距 52 週高點 -5.8%，RSI 45.4</p><p>Trailing P/E 37.61、Forward P/E 31.95（-15.07%）、PEG 3.71、ROE 142.26%、營收 YoY 11.7%</p><p><span class='lbl'>主要風險：</span>PEG 3.71 偏高，成長預期已部分反映在股價；大盤處於轉弱防禦水位，整體股票倉位宜控制在 50%</p><p><span class='lbl'>分批進場節奏：</span>分 2–3 批佈局、每批間隔 1–2 週或逢回測 200MA／月線加碼，單一標的勿超過總倉位 15%。</p></div>
+<h2>完整 40 檔量化掃描表</h2>
+<div class="toolbar"><input id="scanSearch" type="search" aria-label="搜尋標的或判定理由" placeholder="關鍵字搜尋（例如 PFE、AAPL、跌破 200MA）…" oninput="applyTableFilters()"><button type="button" class="gbtn active" aria-pressed="true" onclick="setGradeFilter(this,'ALL')">全部</button><button type="button" class="gbtn" aria-pressed="false" onclick="setGradeFilter(this,'★')">★ 推薦</button><button type="button" class="gbtn" aria-pressed="false" onclick="setGradeFilter(this,'▲')">▲ 偏熱</button><button type="button" class="gbtn" aria-pressed="false" onclick="setGradeFilter(this,'－')">－ 觀察</button><button type="button" class="gbtn" aria-pressed="false" onclick="setGradeFilter(this,'▼')">▼ 避開</button><span class="hint">點欄位標題可排序</span></div>
+<h2>A 池：核心原型 ETF（依綜合評分排序）</h2>
+<div class="tbl"><table class="scan">
+<thead><tr>
+<th tabindex="0" role="columnheader" aria-sort="none" onclick="sortTable(this.closest('table'), 0)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();sortTable(this.closest('table'),0);}">標的 ↕</th>
+<th tabindex="0" role="columnheader" aria-sort="none" onclick="sortTable(this.closest('table'), 1)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();sortTable(this.closest('table'),1);}">訊號 ↕</th>
+<th tabindex="0" role="columnheader" aria-sort="none" onclick="sortTable(this.closest('table'), 2)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();sortTable(this.closest('table'),2);}">收盤價 ↕</th>
+<th tabindex="0" role="columnheader" aria-sort="none" onclick="sortTable(this.closest('table'), 3)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();sortTable(this.closest('table'),3);}">單日% ↕</th>
+<th tabindex="0" role="columnheader" aria-sort="none" onclick="sortTable(this.closest('table'), 4)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();sortTable(this.closest('table'),4);}">1Y Sharpe ↕</th>
+<th tabindex="0" role="columnheader" aria-sort="none" onclick="sortTable(this.closest('table'), 5)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();sortTable(this.closest('table'),5);}">距200MA% ↕</th>
+<th tabindex="0" role="columnheader" aria-sort="none" onclick="sortTable(this.closest('table'), 6)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();sortTable(this.closest('table'),6);}">距52W高% ↕</th>
+<th tabindex="0" role="columnheader" aria-sort="none" onclick="sortTable(this.closest('table'), 7)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();sortTable(this.closest('table'),7);}">RSI14 ↕</th>
+<th tabindex="0" role="columnheader" aria-sort="none" onclick="sortTable(this.closest('table'), 8)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();sortTable(this.closest('table'),8);}">綜合評分 ↕</th>
+<th tabindex="0" role="columnheader" aria-sort="none" onclick="sortTable(this.closest('table'), 9)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();sortTable(this.closest('table'),9);}">Trailing P/E ↕</th>
+<th tabindex="0" role="columnheader" aria-sort="none" onclick="sortTable(this.closest('table'), 10)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();sortTable(this.closest('table'),10);}">Forward P/E ↕</th>
+<th tabindex="0" role="columnheader" aria-sort="none" onclick="sortTable(this.closest('table'), 11)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();sortTable(this.closest('table'),11);}">PEG ↕</th>
+<th tabindex="0" role="columnheader" aria-sort="none" onclick="sortTable(this.closest('table'), 12)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();sortTable(this.closest('table'),12);}">Fwd vs Trail% ↕</th>
+<th tabindex="0" role="columnheader" aria-sort="none" onclick="sortTable(this.closest('table'), 13)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();sortTable(this.closest('table'),13);}">ROE% ↕</th>
+<th tabindex="0" role="columnheader" aria-sort="none" onclick="sortTable(this.closest('table'), 14)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();sortTable(this.closest('table'),14);}">營收YoY% ↕</th>
+<th tabindex="0" role="columnheader" aria-sort="none" onclick="sortTable(this.closest('table'), 15)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();sortTable(this.closest('table'),15);}">判定理由 ↕</th>
+</tr></thead><tbody>
+<tr data-grade="▼"><td data-v="SOXX"><b>SOXX</b></td><td data-v="3"><span class="badge bad">▼</span></td><td data-v="148.74">148.74</td><td data-v="-0.03">-0.03%</td><td data-v="1.013">1.013</td><td data-v="-8.42">-8.42%</td><td data-v="-31.73">-31.73%</td><td data-v="55.6">55.6</td><td data-v="0.521">0.521</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td style="text-align:left">跌破 200MA</td></tr>
+<tr data-grade="▼"><td data-v="VTI"><b>VTI</b></td><td data-v="3"><span class="badge bad">▼</span></td><td data-v="359.84">359.84</td><td data-v="1.45">1.45%</td><td data-v="0.413">0.413</td><td data-v="-0.5">-0.5%</td><td data-v="-6.13">-6.13%</td><td data-v="52.4">52.4</td><td data-v="0.356">0.356</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td style="text-align:left">跌破 200MA</td></tr>
+<tr data-grade="▼"><td data-v="VOO"><b>VOO</b></td><td data-v="3"><span class="badge bad">▼</span></td><td data-v="670.7">670.7</td><td data-v="1.48">1.48%</td><td data-v="0.407">0.407</td><td data-v="-0.57">-0.57%</td><td data-v="-6.35">-6.35%</td><td data-v="52.4">52.4</td><td data-v="0.353">0.353</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td style="text-align:left">跌破 200MA</td></tr>
+<tr data-grade="▼"><td data-v="SMH"><b>SMH</b></td><td data-v="3"><span class="badge bad">▼</span></td><td data-v="470.61">470.61</td><td data-v="0.5">0.5%</td><td data-v="0.831">0.831</td><td data-v="-10.89">-10.89%</td><td data-v="-29.65">-29.65%</td><td data-v="53.8">53.8</td><td data-v="0.32">0.32</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td style="text-align:left">跌破 200MA</td></tr>
+<tr data-grade="▼"><td data-v="VT"><b>VT</b></td><td data-v="3"><span class="badge bad">▼</span></td><td data-v="148.24">148.24</td><td data-v="0.14">0.14%</td><td data-v="0.295">0.295</td><td data-v="-3.17">-3.17%</td><td data-v="-8.48">-8.48%</td><td data-v="47.1">47.1</td><td data-v="0.304">0.304</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td style="text-align:left">跌破 200MA；Sharpe 僅 0.295</td></tr>
+<tr data-grade="▼"><td data-v="VXUS"><b>VXUS</b></td><td data-v="3"><span class="badge bad">▼</span></td><td data-v="76.92">76.92</td><td data-v="-2.05">-2.05%</td><td data-v="0.14">0.14</td><td data-v="-7.32">-7.32%</td><td data-v="-12.84">-12.84%</td><td data-v="39.3">39.3</td><td data-v="0.201">0.201</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td style="text-align:left">跌破 200MA；Sharpe 僅 0.14</td></tr>
+<tr data-grade="▼"><td data-v="QQQM"><b>QQQM</b></td><td data-v="3"><span class="badge bad">▼</span></td><td data-v="279.05">279.05</td><td data-v="1.53">1.53%</td><td data-v="0.466">0.466</td><td data-v="-1.25">-1.25%</td><td data-v="-10.78">-10.78%</td><td data-v="56.2">56.2</td><td data-v="0.143">0.143</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td style="text-align:left">跌破 200MA</td></tr>
+<tr data-grade="▼"><td data-v="UFO"><b>UFO</b></td><td data-v="3"><span class="badge bad">▼</span></td><td data-v="41.1">41.1</td><td data-v="3.09">3.09%</td><td data-v="0.466">0.466</td><td data-v="-11.42">-11.42%</td><td data-v="-39.3">-39.3%</td><td data-v="58.6">58.6</td><td data-v="0.092">0.092</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td style="text-align:left">跌破 200MA</td></tr>
+<tr data-grade="▼"><td data-v="MGK"><b>MGK</b></td><td data-v="3"><span class="badge bad">▼</span></td><td data-v="84.28">84.28</td><td data-v="1.94">1.94%</td><td data-v="0.15">0.15</td><td data-v="-1.82">-1.82%</td><td data-v="-11.39">-11.39%</td><td data-v="55.0">55.0</td><td data-v="-0.102">-0.102</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td style="text-align:left">跌破 200MA；Sharpe 僅 0.15</td></tr>
+</tbody></table></div>
+<h2>B 池：主流原型個股（依綜合評分排序）</h2>
+<div class="tbl"><table class="scan">
+<thead><tr>
+<th tabindex="0" role="columnheader" aria-sort="none" onclick="sortTable(this.closest('table'), 0)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();sortTable(this.closest('table'),0);}">標的 ↕</th>
+<th tabindex="0" role="columnheader" aria-sort="none" onclick="sortTable(this.closest('table'), 1)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();sortTable(this.closest('table'),1);}">訊號 ↕</th>
+<th tabindex="0" role="columnheader" aria-sort="none" onclick="sortTable(this.closest('table'), 2)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();sortTable(this.closest('table'),2);}">收盤價 ↕</th>
+<th tabindex="0" role="columnheader" aria-sort="none" onclick="sortTable(this.closest('table'), 3)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();sortTable(this.closest('table'),3);}">單日% ↕</th>
+<th tabindex="0" role="columnheader" aria-sort="none" onclick="sortTable(this.closest('table'), 4)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();sortTable(this.closest('table'),4);}">1Y Sharpe ↕</th>
+<th tabindex="0" role="columnheader" aria-sort="none" onclick="sortTable(this.closest('table'), 5)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();sortTable(this.closest('table'),5);}">距200MA% ↕</th>
+<th tabindex="0" role="columnheader" aria-sort="none" onclick="sortTable(this.closest('table'), 6)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();sortTable(this.closest('table'),6);}">距52W高% ↕</th>
+<th tabindex="0" role="columnheader" aria-sort="none" onclick="sortTable(this.closest('table'), 7)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();sortTable(this.closest('table'),7);}">RSI14 ↕</th>
+<th tabindex="0" role="columnheader" aria-sort="none" onclick="sortTable(this.closest('table'), 8)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();sortTable(this.closest('table'),8);}">綜合評分 ↕</th>
+<th tabindex="0" role="columnheader" aria-sort="none" onclick="sortTable(this.closest('table'), 9)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();sortTable(this.closest('table'),9);}">Trailing P/E ↕</th>
+<th tabindex="0" role="columnheader" aria-sort="none" onclick="sortTable(this.closest('table'), 10)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();sortTable(this.closest('table'),10);}">Forward P/E ↕</th>
+<th tabindex="0" role="columnheader" aria-sort="none" onclick="sortTable(this.closest('table'), 11)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();sortTable(this.closest('table'),11);}">PEG ↕</th>
+<th tabindex="0" role="columnheader" aria-sort="none" onclick="sortTable(this.closest('table'), 12)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();sortTable(this.closest('table'),12);}">Fwd vs Trail% ↕</th>
+<th tabindex="0" role="columnheader" aria-sort="none" onclick="sortTable(this.closest('table'), 13)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();sortTable(this.closest('table'),13);}">ROE% ↕</th>
+<th tabindex="0" role="columnheader" aria-sort="none" onclick="sortTable(this.closest('table'), 14)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();sortTable(this.closest('table'),14);}">營收YoY% ↕</th>
+<th tabindex="0" role="columnheader" aria-sort="none" onclick="sortTable(this.closest('table'), 15)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();sortTable(this.closest('table'),15);}">判定理由 ↕</th>
+</tr></thead><tbody>
+<tr data-grade="－"><td data-v="MU"><b>MU</b></td><td data-v="2"><span class="badge na">－</span></td><td data-v="806.37">806.37</td><td data-v="-6.22">-6.22%</td><td data-v="1.822">1.822</td><td data-v="0.51">0.51%</td><td data-v="-33.53">-33.53%</td><td data-v="54.7">54.7</td><td data-v="2.154">2.154</td><td data-v="7.27">7.27</td><td data-v="3.91">3.91</td><td data-v="0.1">0.1</td><td data-v="-46.2">-46.2%</td><td data-v="88.26">88.26%</td><td data-v="379.3">379.3%</td><td style="text-align:left">趨勢／動能未達優先條件，持續觀察</td></tr>
+<tr data-grade="▼"><td data-v="AMD"><b>AMD</b></td><td data-v="3"><span class="badge bad">▼</span></td><td data-v="512.84">512.84</td><td data-v="1.12">1.12%</td><td data-v="1.555">1.555</td><td data-v="13.37">13.37%</td><td data-v="-21.03">-21.03%</td><td data-v="57.6">57.6</td><td data-v="1.658">1.658</td><td data-v="109.58">109.58</td><td data-v="29.13">29.13</td><td data-v="14.32">14.32</td><td data-v="-73.42">-73.42%</td><td data-v="11.96">11.96%</td><td data-v="44.7">44.7%</td><td style="text-align:left">估值極端（Trailing P/E 109.58／Forward P/E 29.13）</td></tr>
+<tr class="star-row" data-grade="★"><td data-v="AAPL"><b>AAPL</b></td><td data-v="0"><span class="badge star">★</span></td><td data-v="337.76">337.76</td><td data-v="2.75">2.75%</td><td data-v="0.828">0.828</td><td data-v="8.86">8.86%</td><td data-v="-5.8">-5.8%</td><td data-v="45.4">45.4</td><td data-v="0.763">0.763</td><td data-v="37.61">37.61</td><td data-v="31.95">31.95</td><td data-v="3.71">3.71</td><td data-v="-15.07">-15.07%</td><td data-v="142.26">142.26%</td><td data-v="11.7">11.7%</td><td style="text-align:left">站上 200MA＋Sharpe 佳＋短線拉回＋Forward P/E &lt; Trailing P/E</td></tr>
+<tr data-grade="－"><td data-v="V"><b>V</b></td><td data-v="2"><span class="badge na">－</span></td><td data-v="428.21">428.21</td><td data-v="1.08">1.08%</td><td data-v="0.916">0.916</td><td data-v="19.51">19.51%</td><td data-v="-2.62">-2.62%</td><td data-v="54.4">54.4</td><td data-v="0.751">0.751</td><td data-v="34.76">34.76</td><td data-v="24.98">24.98</td><td data-v="2.03">2.03</td><td data-v="-28.12">-28.12%</td><td data-v="63.51">63.51%</td><td data-v="13.2">13.2%</td><td style="text-align:left">趨勢／動能未達優先條件，持續觀察</td></tr>
+<tr data-grade="▲"><td data-v="UI"><b>UI</b></td><td data-v="1"><span class="badge hot">▲</span></td><td data-v="805.13">805.13</td><td data-v="2.42">2.42%</td><td data-v="0.915">0.915</td><td data-v="21.24">21.24%</td><td data-v="-25.43">-25.43%</td><td data-v="69.8">69.8</td><td data-v="0.307">0.307</td><td data-v="44.68">44.68</td><td data-v="37.48">37.48</td><td data-v="3.3">3.3</td><td data-v="-16.1">-16.1%</td><td data-v="85.39">85.39%</td><td data-v="39.9">39.9%</td><td style="text-align:left">趨勢強、Sharpe 0.915，但 RSI 69.8 偏熱，等回測均線</td></tr>
+<tr data-grade="▼"><td data-v="PFE"><b>PFE</b></td><td data-v="3"><span class="badge bad">▼</span></td><td data-v="25.79">25.79</td><td data-v="-0.85">-0.85%</td><td data-v="0.346">0.346</td><td data-v="-2.52">-2.52%</td><td data-v="-15.02">-15.02%</td><td data-v="30.5">30.5</td><td data-v="0.289">0.289</td><td data-v="37.38">37.38</td><td data-v="8.76">8.76</td><td data-v="12.9">12.9</td><td data-v="-76.56">-76.56%</td><td data-v="4.47">4.47%</td><td data-v="-0.4">-0.4%</td><td style="text-align:left">跌破 200MA</td></tr>
+<tr data-grade="－"><td data-v="AMZN"><b>AMZN</b></td><td data-v="2"><span class="badge na">－</span></td><td data-v="264.38">264.38</td><td data-v="1.91">1.91%</td><td data-v="0.557">0.557</td><td data-v="5.88">5.88%</td><td data-v="-6.92">-6.92%</td><td data-v="57.1">57.1</td><td data-v="0.241">0.241</td><td data-v="21.03">21.03</td><td data-v="24.19">24.19</td><td data-v="0.57">0.57</td><td data-v="14.99">14.99%</td><td data-v="27.42">27.42%</td><td data-v="12.1">12.1%</td><td style="text-align:left">Forward P/E 未低於 Trailing P/E（市場未預期獲利加速）</td></tr>
+<tr data-grade="▼"><td data-v="TSM"><b>TSM</b></td><td data-v="3"><span class="badge bad">▼</span></td><td data-v="355.06">355.06</td><td data-v="-0.56">-0.56%</td><td data-v="0.693">0.693</td><td data-v="-11.15">-11.15%</td><td data-v="-26.68">-26.68%</td><td data-v="49.6">49.6</td><td data-v="0.219">0.219</td><td data-v="23.01">23.01</td><td data-v="15.16">15.16</td><td data-v="0.66">0.66</td><td data-v="-34.13">-34.13%</td><td data-v="41.86">41.86%</td><td data-v="50.9">50.9%</td><td style="text-align:left">跌破 200MA</td></tr>
+<tr data-grade="－"><td data-v="AVGO"><b>AVGO</b></td><td data-v="2"><span class="badge na">－</span></td><td data-v="391.05">391.05</td><td data-v="0.51">0.51%</td><td data-v="0.545">0.545</td><td data-v="6.4">6.4%</td><td data-v="-18.52">-18.52%</td><td data-v="67.5">67.5</td><td data-v="-0.045">-0.045</td><td data-v="41.78">41.78</td><td data-v="12.74">12.74</td><td data-v="0.95">0.95</td><td data-v="-69.5">-69.5%</td><td data-v="46.92">46.92%</td><td data-v="96.7">96.7%</td><td style="text-align:left">趨勢／動能未達優先條件，持續觀察</td></tr>
+<tr data-grade="▼"><td data-v="SONY"><b>SONY</b></td><td data-v="3"><span class="badge bad">▼</span></td><td data-v="25.47">25.47</td><td data-v="1.8">1.8%</td><td data-v="-0.068">-0.068</td><td data-v="10.86">10.86%</td><td data-v="-10.6">-10.6%</td><td data-v="43.9">43.9</td><td data-v="-0.133">-0.133</td><td data-v="19.01">19.01</td><td data-v="21.4">21.4</td><td data-v="1.78">1.78</td><td data-v="12.61">12.61%</td><td data-v="15.05">15.05%</td><td data-v="10.3">10.3%</td><td style="text-align:left">Sharpe 僅 -0.068</td></tr>
+<tr data-grade="－"><td data-v="META"><b>META</b></td><td data-v="2"><span class="badge na">－</span></td><td data-v="712.46">712.46</td><td data-v="1.23">1.23%</td><td data-v="0.337">0.337</td><td data-v="13.62">13.62%</td><td data-v="-8.31">-8.31%</td><td data-v="65.0">65.0</td><td data-v="-0.173">-0.173</td><td data-v="24.31">24.31</td><td data-v="20.04">20.04</td><td data-v="1.5">1.5</td><td data-v="-17.57">-17.57%</td><td data-v="32.26">32.26%</td><td data-v="26.1">26.1%</td><td style="text-align:left">趨勢／動能未達優先條件，持續觀察</td></tr>
+<tr data-grade="▼"><td data-v="PLTR"><b>PLTR</b></td><td data-v="3"><span class="badge bad">▼</span></td><td data-v="204.26">204.26</td><td data-v="4.86">4.86%</td><td data-v="0.457">0.457</td><td data-v="29.4">29.4%</td><td data-v="-2.29">-2.29%</td><td data-v="67.6">67.6</td><td data-v="-0.223">-0.223</td><td data-v="137.09">137.09</td><td data-v="80.26">80.26</td><td data-v="1.32">1.32</td><td data-v="-41.45">-41.45%</td><td data-v="40.91">40.91%</td><td data-v="95.9">95.9%</td><td style="text-align:left">估值極端（Trailing P/E 137.09／Forward P/E 80.26）</td></tr>
+<tr data-grade="▼"><td data-v="MSFT"><b>MSFT</b></td><td data-v="3"><span class="badge bad">▼</span></td><td data-v="452.15">452.15</td><td data-v="2.95">2.95%</td><td data-v="-0.073">-0.073</td><td data-v="0.94">0.94%</td><td data-v="-18.49">-18.49%</td><td data-v="43.2">43.2</td><td data-v="-0.25">-0.25</td><td data-v="23.6">23.6</td><td data-v="18.66">18.66</td><td data-v="1.39">1.39</td><td data-v="-20.92">-20.92%</td><td data-v="34.22">34.22%</td><td data-v="18.8">18.8%</td><td style="text-align:left">Sharpe 僅 -0.073</td></tr>
+<tr data-grade="▼"><td data-v="PYPL"><b>PYPL</b></td><td data-v="3"><span class="badge bad">▼</span></td><td data-v="55.37">55.37</td><td data-v="2.08">2.08%</td><td data-v="-0.051">-0.051</td><td data-v="7.66">7.66%</td><td data-v="-10.69">-10.69%</td><td data-v="46.4">46.4</td><td data-v="-0.258">-0.258</td><td data-v="10.57">10.57</td><td data-v="9.38">9.38</td><td data-v="2.19">2.19</td><td data-v="-11.24">-11.24%</td><td data-v="23.82">23.82%</td><td data-v="2.0">2.0%</td><td style="text-align:left">Sharpe 僅 -0.051</td></tr>
+<tr data-grade="▼"><td data-v="SNPS"><b>SNPS</b></td><td data-v="3"><span class="badge bad">▼</span></td><td data-v="480.88">480.88</td><td data-v="1.38">1.38%</td><td data-v="0.27">0.27</td><td data-v="9.03">9.03%</td><td data-v="-10.04">-10.04%</td><td data-v="61.6">61.6</td><td data-v="-0.299">-0.299</td><td data-v="117.0">117.0</td><td data-v="20.45">20.45</td><td data-v="34.44">34.44</td><td data-v="-82.52">-82.52%</td><td data-v="2.68">2.68%</td><td data-v="15.9">15.9%</td><td style="text-align:left">Sharpe 僅 0.27；估值極端（Trailing P/E 117.0／Forward P/E 20.45）</td></tr>
+<tr data-grade="▼"><td data-v="QCOM"><b>QCOM</b></td><td data-v="3"><span class="badge bad">▼</span></td><td data-v="168.85">168.85</td><td data-v="0.5">0.5%</td><td data-v="0.218">0.218</td><td data-v="-1.21">-1.21%</td><td data-v="-31.74">-31.74%</td><td data-v="54.2">54.2</td><td data-v="-0.37">-0.37</td><td data-v="13.3">13.3</td><td data-v="13.91">13.91</td><td data-v="1.32">1.32</td><td data-v="4.59">4.59%</td><td data-v="52.81">52.81%</td><td data-v="-8.4">-8.4%</td><td style="text-align:left">跌破 200MA；Sharpe 僅 0.218</td></tr>
+<tr data-grade="▼"><td data-v="GOOGL"><b>GOOGL</b></td><td data-v="3"><span class="badge bad">▼</span></td><td data-v="282.49">282.49</td><td data-v="0.92">0.92%</td><td data-v="-0.082">-0.082</td><td data-v="-15.36">-15.36%</td><td data-v="-29.7">-29.7%</td><td data-v="49.5">49.5</td><td data-v="-0.443">-0.443</td><td data-v="14.75">14.75</td><td data-v="18.33">18.33</td><td data-v="0.49">0.49</td><td data-v="24.29">24.29%</td><td data-v="44.29">44.29%</td><td data-v="24.7">24.7%</td><td style="text-align:left">跌破 200MA；Sharpe 僅 -0.082</td></tr>
+<tr data-grade="▼"><td data-v="TSLA"><b>TSLA</b></td><td data-v="3"><span class="badge bad">▼</span></td><td data-v="393.33">393.33</td><td data-v="4.6">4.6%</td><td data-v="-0.2">-0.2</td><td data-v="3.76">3.76%</td><td data-v="-19.52">-19.52%</td><td data-v="55.3">55.3</td><td data-v="-0.716">-0.716</td><td data-v="437.03">437.03</td><td data-v="181.68">181.68</td><td data-v="37.07">37.07</td><td data-v="-58.43">-58.43%</td><td data-v="3.84">3.84%</td><td data-v="-0.2">-0.2%</td><td style="text-align:left">Sharpe 僅 -0.2；估值極端（Trailing P/E 437.03／Forward P/E 181.68）</td></tr>
+<tr data-grade="▼"><td data-v="NVDA"><b>NVDA</b></td><td data-v="3"><span class="badge bad">▼</span></td><td data-v="141.22">141.22</td><td data-v="2.5">2.5%</td><td data-v="-0.16">-0.16</td><td data-v="-28.82">-28.82%</td><td data-v="-40.88">-40.88%</td><td data-v="46.1">46.1</td><td data-v="-0.746">-0.746</td><td data-v="15.17">15.17</td><td data-v="8.5">8.5</td><td data-v="0.15">0.15</td><td data-v="-43.99">-43.99%</td><td data-v="117.36">117.36%</td><td data-v="103.2">103.2%</td><td style="text-align:left">跌破 200MA；Sharpe 僅 -0.16</td></tr>
+<tr data-grade="▼"><td data-v="MELI"><b>MELI</b></td><td data-v="3"><span class="badge bad">▼</span></td><td data-v="1456.64">1456.64</td><td data-v="0.78">0.78%</td><td data-v="-0.555">-0.555</td><td data-v="-15.57">-15.57%</td><td data-v="-36.53">-36.53%</td><td data-v="45.7">45.7</td><td data-v="-0.947">-0.947</td><td data-v="38.43">38.43</td><td data-v="27.68">27.68</td><td data-v="0.44">0.44</td><td data-v="-27.99">-27.99%</td><td data-v="26.22">26.22%</td><td data-v="45.1">45.1%</td><td style="text-align:left">跌破 200MA；Sharpe 僅 -0.555</td></tr>
+<tr data-grade="▼"><td data-v="FISV"><b>FISV</b></td><td data-v="3"><span class="badge bad">▼</span></td><td data-v="48.97">48.97</td><td data-v="0.27">0.27%</td><td data-v="-0.692">-0.692</td><td data-v="-8.81">-8.81%</td><td data-v="-29.89">-29.89%</td><td data-v="37.4">37.4</td><td data-v="-0.95">-0.95</td><td>—</td><td data-v="6.16">6.16</td><td>—</td><td>—</td><td>—</td><td>—</td><td style="text-align:left">跌破 200MA；Sharpe 僅 -0.692</td></tr>
+<tr data-grade="▼"><td data-v="SOFI"><b>SOFI</b></td><td data-v="3"><span class="badge bad">▼</span></td><td data-v="13.13">13.13</td><td data-v="4.12">4.12%</td><td data-v="-1.026">-1.026</td><td data-v="-20.56">-20.56%</td><td data-v="-55.16">-55.16%</td><td data-v="46.6">46.6</td><td data-v="-1.459">-1.459</td><td data-v="23.87">23.87</td><td data-v="14.63">14.63</td><td data-v="4.93">4.93</td><td data-v="-38.72">-38.72%</td><td data-v="7.35">7.35%</td><td data-v="43.9">43.9%</td><td style="text-align:left">跌破 200MA；Sharpe 僅 -1.026</td></tr>
+<tr data-grade="▼"><td data-v="GRAB"><b>GRAB</b></td><td data-v="3"><span class="badge bad">▼</span></td><td data-v="2.72">2.72</td><td data-v="1.12">1.12%</td><td data-v="-1.386">-1.386</td><td data-v="-20.03">-20.03%</td><td data-v="-48.39">-48.39%</td><td data-v="39.7">39.7</td><td data-v="-1.557">-1.557</td><td data-v="27.2">27.2</td><td data-v="17.33">17.33</td><td data-v="0.07">0.07</td><td data-v="-36.3">-36.3%</td><td data-v="7.64">7.64%</td><td data-v="27.4">27.4%</td><td style="text-align:left">跌破 200MA；Sharpe 僅 -1.386</td></tr>
+</tbody></table></div>
+<h2>D 池：防禦避風港</h2>
+<div class="tbl"><table class="scan">
+<thead><tr>
+<th tabindex="0" role="columnheader" aria-sort="none" onclick="sortTable(this.closest('table'), 0)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();sortTable(this.closest('table'),0);}">標的 ↕</th>
+<th tabindex="0" role="columnheader" aria-sort="none" onclick="sortTable(this.closest('table'), 1)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();sortTable(this.closest('table'),1);}">訊號 ↕</th>
+<th tabindex="0" role="columnheader" aria-sort="none" onclick="sortTable(this.closest('table'), 2)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();sortTable(this.closest('table'),2);}">收盤價 ↕</th>
+<th tabindex="0" role="columnheader" aria-sort="none" onclick="sortTable(this.closest('table'), 3)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();sortTable(this.closest('table'),3);}">單日% ↕</th>
+<th tabindex="0" role="columnheader" aria-sort="none" onclick="sortTable(this.closest('table'), 4)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();sortTable(this.closest('table'),4);}">1Y Sharpe ↕</th>
+<th tabindex="0" role="columnheader" aria-sort="none" onclick="sortTable(this.closest('table'), 5)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();sortTable(this.closest('table'),5);}">距200MA% ↕</th>
+<th tabindex="0" role="columnheader" aria-sort="none" onclick="sortTable(this.closest('table'), 6)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();sortTable(this.closest('table'),6);}">距52W高% ↕</th>
+<th tabindex="0" role="columnheader" aria-sort="none" onclick="sortTable(this.closest('table'), 7)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();sortTable(this.closest('table'),7);}">RSI14 ↕</th>
+<th tabindex="0" role="columnheader" aria-sort="none" onclick="sortTable(this.closest('table'), 8)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();sortTable(this.closest('table'),8);}">綜合評分 ↕</th>
+<th tabindex="0" role="columnheader" aria-sort="none" onclick="sortTable(this.closest('table'), 9)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();sortTable(this.closest('table'),9);}">Trailing P/E ↕</th>
+<th tabindex="0" role="columnheader" aria-sort="none" onclick="sortTable(this.closest('table'), 10)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();sortTable(this.closest('table'),10);}">Forward P/E ↕</th>
+<th tabindex="0" role="columnheader" aria-sort="none" onclick="sortTable(this.closest('table'), 11)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();sortTable(this.closest('table'),11);}">PEG ↕</th>
+<th tabindex="0" role="columnheader" aria-sort="none" onclick="sortTable(this.closest('table'), 12)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();sortTable(this.closest('table'),12);}">Fwd vs Trail% ↕</th>
+<th tabindex="0" role="columnheader" aria-sort="none" onclick="sortTable(this.closest('table'), 13)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();sortTable(this.closest('table'),13);}">ROE% ↕</th>
+<th tabindex="0" role="columnheader" aria-sort="none" onclick="sortTable(this.closest('table'), 14)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();sortTable(this.closest('table'),14);}">營收YoY% ↕</th>
+<th tabindex="0" role="columnheader" aria-sort="none" onclick="sortTable(this.closest('table'), 15)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();sortTable(this.closest('table'),15);}">判定理由 ↕</th>
+</tr></thead><tbody>
+<tr data-grade="－"><td data-v="TLT"><b>TLT</b></td><td data-v="2"><span class="badge na">－</span></td><td data-v="80.34">80.34</td><td data-v="-0.3">-0.3%</td><td data-v="-0.798">-0.798</td><td data-v="-1.81">-1.81%</td><td data-v="-8.05">-8.05%</td><td data-v="45.9">45.9</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td style="text-align:left">防禦池標的：依大盤水位配置，不參與買點評分</td></tr>
+<tr data-grade="－"><td data-v="BOXX"><b>BOXX</b></td><td data-v="2"><span class="badge na">－</span></td><td data-v="119.48">119.48</td><td data-v="0.03">0.03%</td><td data-v="-0.828">-0.828</td><td data-v="1.57">1.57%</td><td data-v="0.0">0.0%</td><td data-v="88.5">88.5</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td style="text-align:left">防禦池標的：依大盤水位配置，不參與買點評分</td></tr>
+<tr data-grade="－"><td data-v="SGOV"><b>SGOV</b></td><td data-v="2"><span class="badge na">－</span></td><td data-v="100.29">100.29</td><td data-v="-0.29">-0.29%</td><td data-v="-2.598">-2.598</td><td data-v="1.17">1.17%</td><td data-v="-0.29">-0.29%</td><td data-v="39.4">39.4</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td style="text-align:left">防禦池標的：依大盤水位配置，不參與買點評分</td></tr>
+</tbody></table></div>
+<h2>C 池：高波動／衛星觀察池（不適用 P/E，獨立評估）</h2>
+<div class="tbl"><table class="scan">
+<thead><tr>
+<th tabindex="0" role="columnheader" aria-sort="none" onclick="sortTable(this.closest('table'), 0)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();sortTable(this.closest('table'),0);}">標的 ↕</th>
+<th tabindex="0" role="columnheader" aria-sort="none" onclick="sortTable(this.closest('table'), 1)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();sortTable(this.closest('table'),1);}">訊號 ↕</th>
+<th tabindex="0" role="columnheader" aria-sort="none" onclick="sortTable(this.closest('table'), 2)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();sortTable(this.closest('table'),2);}">收盤價 ↕</th>
+<th tabindex="0" role="columnheader" aria-sort="none" onclick="sortTable(this.closest('table'), 3)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();sortTable(this.closest('table'),3);}">單日% ↕</th>
+<th tabindex="0" role="columnheader" aria-sort="none" onclick="sortTable(this.closest('table'), 4)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();sortTable(this.closest('table'),4);}">1Y Sharpe ↕</th>
+<th tabindex="0" role="columnheader" aria-sort="none" onclick="sortTable(this.closest('table'), 5)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();sortTable(this.closest('table'),5);}">距200MA% ↕</th>
+<th tabindex="0" role="columnheader" aria-sort="none" onclick="sortTable(this.closest('table'), 6)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();sortTable(this.closest('table'),6);}">距52W高% ↕</th>
+<th tabindex="0" role="columnheader" aria-sort="none" onclick="sortTable(this.closest('table'), 7)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();sortTable(this.closest('table'),7);}">RSI14 ↕</th>
+<th tabindex="0" role="columnheader" aria-sort="none" onclick="sortTable(this.closest('table'), 8)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();sortTable(this.closest('table'),8);}">綜合評分 ↕</th>
+<th tabindex="0" role="columnheader" aria-sort="none" onclick="sortTable(this.closest('table'), 9)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();sortTable(this.closest('table'),9);}">Trailing P/E ↕</th>
+<th tabindex="0" role="columnheader" aria-sort="none" onclick="sortTable(this.closest('table'), 10)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();sortTable(this.closest('table'),10);}">Forward P/E ↕</th>
+<th tabindex="0" role="columnheader" aria-sort="none" onclick="sortTable(this.closest('table'), 11)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();sortTable(this.closest('table'),11);}">PEG ↕</th>
+<th tabindex="0" role="columnheader" aria-sort="none" onclick="sortTable(this.closest('table'), 12)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();sortTable(this.closest('table'),12);}">Fwd vs Trail% ↕</th>
+<th tabindex="0" role="columnheader" aria-sort="none" onclick="sortTable(this.closest('table'), 13)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();sortTable(this.closest('table'),13);}">ROE% ↕</th>
+<th tabindex="0" role="columnheader" aria-sort="none" onclick="sortTable(this.closest('table'), 14)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();sortTable(this.closest('table'),14);}">營收YoY% ↕</th>
+<th tabindex="0" role="columnheader" aria-sort="none" onclick="sortTable(this.closest('table'), 15)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();sortTable(this.closest('table'),15);}">判定理由 ↕</th>
+</tr></thead><tbody>
+<tr data-grade="▼"><td data-v="ONDS"><b>ONDS</b></td><td data-v="3"><span class="badge bad">▼</span></td><td data-v="4.68">4.68</td><td data-v="10.9">10.9%</td><td data-v="-0.017">-0.017</td><td data-v="-41.31">-41.31%</td><td data-v="-66.6">-66.6%</td><td data-v="54.2">54.2</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td style="text-align:left">跌破 200MA；Sharpe 僅 -0.017</td></tr>
+<tr data-grade="▼"><td data-v="RCAT"><b>RCAT</b></td><td data-v="3"><span class="badge bad">▼</span></td><td data-v="2.51">2.51</td><td data-v="11.06">11.06%</td><td data-v="-0.309">-0.309</td><td data-v="-71.01">-71.01%</td><td data-v="-85.54">-85.54%</td><td data-v="48.2">48.2</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td style="text-align:left">跌破 200MA；Sharpe 僅 -0.309</td></tr>
+<tr data-grade="▼"><td data-v="ETH"><b>ETH</b></td><td data-v="3"><span class="badge bad">▼</span></td><td data-v="1495.2">1495.2</td><td data-v="4.18">4.18%</td><td data-v="-0.792">-0.792</td><td data-v="-26.74">-26.74%</td><td data-v="-55.43">-55.43%</td><td data-v="44.7">44.7</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td style="text-align:left">跌破 200MA；Sharpe 僅 -0.792</td></tr>
+<tr data-grade="▼"><td data-v="BTC"><b>BTC</b></td><td data-v="3"><span class="badge bad">▼</span></td><td data-v="45512.0508">45512.0508</td><td data-v="1.65">1.65%</td><td data-v="-1.128">-1.128</td><td data-v="-34.04">-34.04%</td><td data-v="-53.05">-53.05%</td><td data-v="32.7">32.7</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td style="text-align:left">跌破 200MA；Sharpe 僅 -1.128</td></tr>
+<tr data-grade="－"><td data-v="SPCX"><b>SPCX</b></td><td data-v="2"><span class="badge na">－</span></td><td data-v="154.0">154.0</td><td data-v="1.04">1.04%</td><td>—</td><td>—</td><td data-v="-27.15">-27.15%</td><td data-v="62.7">62.7</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td style="text-align:left">歷史資料不足（上市未滿 1 年或無 200MA），不適用傳統評分</td></tr>
+</tbody></table></div>
+<h2>C 池衛星標的快評（總倉位上限 15%）</h2><ul>
+<li><b>SPCX</b>：收 154.0，單日 1.04%，1Y Sharpe —，距 200MA —，距 52 週高點 -27.15%，RSI 62.7，60 日年化波動 61.57%。歷史資料不足（上市未滿 1 年或無 200MA），不適用傳統評分</li>
+<li><b>ONDS</b>：收 4.68，單日 10.9%，1Y Sharpe -0.017，距 200MA -41.31%，距 52 週高點 -66.6%，RSI 54.2，60 日年化波動 94.51%。跌破 200MA；Sharpe 僅 -0.017</li>
+<li><b>RCAT</b>：收 2.51，單日 11.06%，1Y Sharpe -0.309，距 200MA -71.01%，距 52 週高點 -85.54%，RSI 48.2，60 日年化波動 136.82%。跌破 200MA；Sharpe 僅 -0.309</li>
+<li><b>BTC</b>：收 45512.0508，單日 1.65%，1Y Sharpe -1.128，距 200MA -34.04%，距 52 週高點 -53.05%，RSI 32.7，60 日年化波動 65.73%。跌破 200MA；Sharpe 僅 -1.128</li>
+<li><b>ETH</b>：收 1495.2，單日 4.18%，1Y Sharpe -0.792，距 200MA -26.74%，距 52 週高點 -55.43%，RSI 44.7，60 日年化波動 68.16%。跌破 200MA；Sharpe 僅 -0.792</li>
+</ul>
+<h2>今日應避開或觀望名單（▼）</h2>
+<div class="chips"><span class="chip">VOO</span><span class="chip">VTI</span><span class="chip">VT</span><span class="chip">VXUS</span><span class="chip">QQQM</span><span class="chip">MGK</span><span class="chip">SMH</span><span class="chip">SOXX</span><span class="chip">UFO</span><span class="chip">AMD</span><span class="chip">FISV</span><span class="chip">GOOGL</span><span class="chip">GRAB</span><span class="chip">MELI</span><span class="chip">MSFT</span><span class="chip">NVDA</span><span class="chip">PFE</span><span class="chip">PLTR</span><span class="chip">PYPL</span><span class="chip">QCOM</span><span class="chip">SNPS</span><span class="chip">SOFI</span><span class="chip">SONY</span><span class="chip">TSLA</span><span class="chip">TSM</span><span class="chip">ONDS</span><span class="chip">RCAT</span><span class="chip">BTC</span><span class="chip">ETH</span></div><ul>
+<li><b>VOO</b>：跌破 200MA（收 670.7，1Y Sharpe 0.407，距 200MA -0.57%，RSI 52.4）。</li>
+<li><b>VTI</b>：跌破 200MA（收 359.84，1Y Sharpe 0.413，距 200MA -0.5%，RSI 52.4）。</li>
+<li><b>VT</b>：跌破 200MA；Sharpe 僅 0.295（收 148.24，1Y Sharpe 0.295，距 200MA -3.17%，RSI 47.1）。</li>
+<li><b>VXUS</b>：跌破 200MA；Sharpe 僅 0.14（收 76.92，1Y Sharpe 0.14，距 200MA -7.32%，RSI 39.3）。</li>
+<li><b>QQQM</b>：跌破 200MA（收 279.05，1Y Sharpe 0.466，距 200MA -1.25%，RSI 56.2）。</li>
+<li><b>MGK</b>：跌破 200MA；Sharpe 僅 0.15（收 84.28，1Y Sharpe 0.15，距 200MA -1.82%，RSI 55.0）。</li>
+<li><b>SMH</b>：跌破 200MA（收 470.61，1Y Sharpe 0.831，距 200MA -10.89%，RSI 53.8）。</li>
+<li><b>SOXX</b>：跌破 200MA（收 148.74，1Y Sharpe 1.013，距 200MA -8.42%，RSI 55.6）。</li>
+<li><b>UFO</b>：跌破 200MA（收 41.1，1Y Sharpe 0.466，距 200MA -11.42%，RSI 58.6）。</li>
+<li><b>AMD</b>：估值極端（Trailing P/E 109.58／Forward P/E 29.13）（收 512.84，1Y Sharpe 1.555，距 200MA 13.37%，RSI 57.6）。</li>
+<li><b>FISV</b>：跌破 200MA；Sharpe 僅 -0.692（收 48.97，1Y Sharpe -0.692，距 200MA -8.81%，RSI 37.4）。</li>
+<li><b>GOOGL</b>：跌破 200MA；Sharpe 僅 -0.082（收 282.49，1Y Sharpe -0.082，距 200MA -15.36%，RSI 49.5）。</li>
+<li><b>GRAB</b>：跌破 200MA；Sharpe 僅 -1.386（收 2.72，1Y Sharpe -1.386，距 200MA -20.03%，RSI 39.7）。</li>
+<li><b>MELI</b>：跌破 200MA；Sharpe 僅 -0.555（收 1456.64，1Y Sharpe -0.555，距 200MA -15.57%，RSI 45.7）。</li>
+<li><b>MSFT</b>：Sharpe 僅 -0.073（收 452.15，1Y Sharpe -0.073，距 200MA 0.94%，RSI 43.2）。</li>
+<li><b>NVDA</b>：跌破 200MA；Sharpe 僅 -0.16（收 141.22，1Y Sharpe -0.16，距 200MA -28.82%，RSI 46.1）。</li>
+<li><b>PFE</b>：跌破 200MA（收 25.79，1Y Sharpe 0.346，距 200MA -2.52%，RSI 30.5）。</li>
+<li><b>PLTR</b>：估值極端（Trailing P/E 137.09／Forward P/E 80.26）（收 204.26，1Y Sharpe 0.457，距 200MA 29.4%，RSI 67.6）。</li>
+<li><b>PYPL</b>：Sharpe 僅 -0.051（收 55.37，1Y Sharpe -0.051，距 200MA 7.66%，RSI 46.4）。</li>
+<li><b>QCOM</b>：跌破 200MA；Sharpe 僅 0.218（收 168.85，1Y Sharpe 0.218，距 200MA -1.21%，RSI 54.2）。</li>
+<li><b>SNPS</b>：Sharpe 僅 0.27；估值極端（Trailing P/E 117.0／Forward P/E 20.45）（收 480.88，1Y Sharpe 0.27，距 200MA 9.03%，RSI 61.6）。</li>
+<li><b>SOFI</b>：跌破 200MA；Sharpe 僅 -1.026（收 13.13，1Y Sharpe -1.026，距 200MA -20.56%，RSI 46.6）。</li>
+<li><b>SONY</b>：Sharpe 僅 -0.068（收 25.47，1Y Sharpe -0.068，距 200MA 10.86%，RSI 43.9）。</li>
+<li><b>TSLA</b>：Sharpe 僅 -0.2；估值極端（Trailing P/E 437.03／Forward P/E 181.68）（收 393.33，1Y Sharpe -0.2，距 200MA 3.76%，RSI 55.3）。</li>
+<li><b>TSM</b>：跌破 200MA（收 355.06，1Y Sharpe 0.693，距 200MA -11.15%，RSI 49.6）。</li>
+<li><b>ONDS</b>：跌破 200MA；Sharpe 僅 -0.017（收 4.68，1Y Sharpe -0.017，距 200MA -41.31%，RSI 54.2）。</li>
+<li><b>RCAT</b>：跌破 200MA；Sharpe 僅 -0.309（收 2.51，1Y Sharpe -0.309，距 200MA -71.01%，RSI 48.2）。</li>
+<li><b>BTC</b>：跌破 200MA；Sharpe 僅 -1.128（收 45512.0508，1Y Sharpe -1.128，距 200MA -34.04%，RSI 32.7）。</li>
+<li><b>ETH</b>：跌破 200MA；Sharpe 僅 -0.792（收 1495.2，1Y Sharpe -0.792，距 200MA -26.74%，RSI 44.7）。</li>
+</ul>
+<h2>資料與方法說明</h2>
+<p class="note">數據日期：2026-12-18 收盤；基本面為 yfinance 當下最新值，僅供當日判讀，<b>不</b>用於歷史回測。<br>基本面完全抓不到的標的：無。<br>★／▲／▼ 規則見腳本 daily_us_stock_report.py；無風險利率採 ^IRX 最新殖利率 4.29% 年化（美股以 252 日、加密貨幣以 365 日折算）。逐檔先清除缺值再算日報酬（美股 252 日、加密貨幣 365 日年化）。<br>本報告為量化掃描結果，非投資建議；槓桿 ETF 已全數排除。</p>
+<script>
+let activeGrade = 'ALL';
+function sortTable(table, colIdx) {
+  var tbody = table.tBodies[0];
+  var rows = Array.prototype.slice.call(tbody.rows);
+  var asc = table.dataset.sortCol != String(colIdx) || table.dataset.sortDir !== 'asc';
+  rows.sort(function(a, b) {
+    var av = a.cells[colIdx].getAttribute('data-v');
+    var bv = b.cells[colIdx].getAttribute('data-v');
+    if (av === null) av = a.cells[colIdx].textContent.trim();
+    if (bv === null) bv = b.cells[colIdx].textContent.trim();
+    var an = parseFloat(av), bn = parseFloat(bv);
+    if (!isNaN(an) && !isNaN(bn)) return asc ? an - bn : bn - an;
+    return asc ? String(av).localeCompare(String(bv)) : String(bv).localeCompare(String(av));
+  });
+  rows.forEach(function(r) { tbody.appendChild(r); });
+  table.dataset.sortCol = colIdx;
+  table.dataset.sortDir = asc ? 'asc' : 'desc';
+  table.querySelectorAll('thead th').forEach(function(th, i) {
+    th.setAttribute('aria-sort', i === colIdx ? (asc ? 'ascending' : 'descending') : 'none');
+  });
+}
+function applyTableFilters() {
+  var inp = document.getElementById('scanSearch');
+  var q = inp ? inp.value.trim().toLowerCase() : '';
+  document.querySelectorAll('table.scan tbody tr').forEach(function(tr) {
+    var g = tr.getAttribute('data-grade') || '－';
+    var okG = activeGrade === 'ALL' || g === activeGrade;
+    var okQ = !q || tr.textContent.toLowerCase().indexOf(q) !== -1;
+    tr.style.display = (okG && okQ) ? '' : 'none';
+  });
+}
+function setGradeFilter(btn, g) {
+  activeGrade = g;
+  document.querySelectorAll('.toolbar .gbtn').forEach(function(b) {
+    b.classList.remove('active');
+    b.setAttribute('aria-pressed', 'false');
+  });
+  btn.classList.add('active');
+  btn.setAttribute('aria-pressed', 'true');
+  applyTableFilters();
+}
+</script>
+</div></body></html>
