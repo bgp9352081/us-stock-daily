@@ -1,10 +1,10 @@
 {
-  "file": "reports/2026/12/2026-12-22_03-postmarket.html",
-  "date": "2026-12-22",
-  "session": "收盤",
-  "price": 90.45,
-  "chg_pct": -2.9,
-  "score": 58,
+  "file": "reports/2026/12/2026-12-24_01-premarket.html",
+  "date": "2026-12-24",
+  "session": "盤前",
+  "price": 87.05,
+  "chg_pct": -3.76,
+  "score": 53,
   "verdict": "暫時觀望（維持定期定額，不額外加碼）",
   "ammo": "銀彈消耗中（買氣轉弱）",
   "summary": "散戶買氣轉弱但尚未枯竭，維持定期定額，等彈盡援絕訊號（零股急凍／折價／維持率破 140%）出現再加碼。"
