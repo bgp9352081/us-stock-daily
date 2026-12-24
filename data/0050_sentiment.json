@@ -1025,12 +1025,16 @@
       "rating": "fear"
     },
     "2026-12-21": {
-      "score": 40.14,
+      "score": 43.26,
       "rating": "fear"
     },
     "2026-12-22": {
-      "score": 40.14,
-      "rating": "fear"
+      "score": 48.89,
+      "rating": "neutral"
+    },
+    "2026-12-23": {
+      "score": 48.74,
+      "rating": "neutral"
     }
   },
   "moneydj_retail": {
@@ -1077,14 +1081,14 @@
       "taiex": 45120.72
     },
     "2026-08-12": {
-      "buy_pct": 3.79,
-      "sell_pct": 3.81,
+      "buy_pct": 0.79,
+      "sell_pct": 0.81,
       "net_pct": -0.02,
       "taiex": 45518.07
     },
     "2026-08-13": {
-      "buy_pct": 3.79,
-      "sell_pct": 3.78,
+      "buy_pct": 0.79,
+      "sell_pct": 0.78,
       "net_pct": 0.01,
       "taiex": 46021.48
     },
@@ -1609,7 +1613,19 @@
       "sell_pct": 3.17,
       "net_pct": -0.13,
       "taiex": 39520.69
+    },
+    "2026-12-22": {
+      "buy_pct": 3.19,
+      "sell_pct": 2.9,
+      "net_pct": 0.29,
+      "taiex": 38667.49
+    },
+    "2026-12-23": {
+      "buy_pct": 3.13,
+      "sell_pct": 2.71,
+      "net_pct": 0.42,
+      "taiex": 37271.13
     }
   },
-  "updated_at": "2026-12-22T15:29:00+08:00"
+  "updated_at": "2026-12-24T08:15:57+08:00"
 }
