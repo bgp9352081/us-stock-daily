@@ -549,22 +549,24 @@ def build_context(session, date, extras, gen_time):
             f"大戶主動外盤買 {fugle['whale_buy_lots']:,} 張 vs 內盤賣 {fugle['whale_sell_lots']:,} 張，"
             f"累積淨買賣超 **{fugle['whale_net_lots']:+,} 張**（大戶成交均價 {w_avg}，佔總成交量 {fugle['whale_share_pct']}%）。"
         )
+    bs = lambda v: "買超" if v >= 0 else "賣超"  # 方向詞依正負號，不寫死
     if t86.get("ok"):
-        sec2.append(f"**0050 三大法人**：外資單日賣超 {abs(t86['foreign_net_shares']):,.0f} 股、"
-                    f"投信{'+' if t86['trust_net_shares'] >= 0 else ''}"
-                    f"{t86['trust_net_shares']:,.0f} 股、自營商賣超 "
-                    f"{abs(t86['dealer_net_shares']):,.0f} 股，三大法人合計賣超 "
-                    f"{abs(t86['total_net_shares']):,.0f} 股（TWSE T86，{t86.get('date')}）。"
+        sec2.append(f"**0050 三大法人**：外資單日{bs(t86['foreign_net_shares'])} {abs(t86['foreign_net_shares']):,.0f} 股、"
+                    f"投信{bs(t86['trust_net_shares'])} {abs(t86['trust_net_shares']):,.0f} 股、"
+                    f"自營商{bs(t86['dealer_net_shares'])} {abs(t86['dealer_net_shares']):,.0f} 股，"
+                    f"三大法人合計{bs(t86['total_net_shares'])} {abs(t86['total_net_shares']):,.0f} 股"
+                    f"（TWSE T86，{t86.get('date')}）。"
                     + ("外資巨量倒貨，屬下跌初段籌碼凌亂。" if t86["foreign_net_shares"] <= -100_000_000
-                       else "外資賣壓仍在，但未見巨量倒貨。"))
+                       else "外資賣壓仍在，但未見巨量倒貨。" if t86["foreign_net_shares"] < 0 else ""))
     else:
         sec2.append(f"**0050 三大法人**：⚠️ {t86.get('note')}")
     if bfi.get("ok"):
-        sec2.append(f"**全市場三大法人**：合計賣超 {fmt_money_yi(abs(bfi['total']))}"
-                    f"（外資 {fmt_money_yi(abs(bfi['foreign']))}、投信 "
-                    f"{fmt_money_yi(abs(bfi['trust']))}、自營商自行 "
-                    f"{fmt_money_yi(abs(bfi['dealer_self']))}＋避險 "
-                    f"{fmt_money_yi(abs(bfi['dealer_hedge']))}）（TWSE BFI82U，{bfi.get('date')}）。"
+        sec2.append(f"**全市場三大法人**：合計{bs(bfi['total'])} {fmt_money_yi(abs(bfi['total']))}"
+                    f"（外資{bs(bfi['foreign'])} {fmt_money_yi(abs(bfi['foreign']))}、"
+                    f"投信{bs(bfi['trust'])} {fmt_money_yi(abs(bfi['trust']))}、"
+                    f"自營商自行{bs(bfi['dealer_self'])} {fmt_money_yi(abs(bfi['dealer_self']))}＋"
+                    f"避險{bs(bfi['dealer_hedge'])} {fmt_money_yi(abs(bfi['dealer_hedge']))}）"
+                    f"（TWSE BFI82U，{bfi.get('date')}）。"
                     + ("三大法人同步大賣，系統性賣壓。" if bfi["total"] < -50e8 else ""))
     else:
         sec2.append(f"**全市場三大法人**：⚠️ {bfi.get('note')}")
